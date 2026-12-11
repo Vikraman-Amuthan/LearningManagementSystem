@@ -1,0 +1,404 @@
+﻿@model List<LearningManagementSystem.Models.CalendarEvent>
+@using LearningManagementSystem.Models
+@using System.Text.Encodings.Web
+@{
+    ViewData["Title"] = "Calendar";
+    var courses = ViewBag.Courses as List<Course> ?? new List<Course>();
+    int rawYear = ViewBag.TargetYear ?? DateTime.Now.Year;
+    int targetYear = (rawYear >= 2000 && rawYear <= 2100) ? rawYear : DateTime.Now.Year;
+    int targetMonth = ViewBag.TargetMonth ?? DateTime.Now.Month;
+    if (targetMonth < 1 || targetMonth > 12) targetMonth = DateTime.Now.Month;
+    int? selectedCourseId = ViewBag.SelectedCourseId as int?;
+    string? calendarMessage = ViewBag.CalendarMessage as string;
+
+    var currentMonthDate = new DateTime(targetYear, targetMonth, 1);
+    var prevMonthDate = currentMonthDate.AddMonths(-1);
+    var nextMonthDate = currentMonthDate.AddMonths(1);
+
+    int daysInMonth = DateTime.DaysInMonth(targetYear, targetMonth);
+    int startOffset = ((int)currentMonthDate.DayOfWeek + 6) % 7; // Monday = 0
+    var today = DateTime.Now.Date;
+    string minAllowedDateTime = today.ToString("yyyy-MM-ddTHH:mm");
+    bool isFaculty = User.IsInRole("Instructor") || User.IsInRole("Admin");
+}
+
+<style>
+    .moodle-cal-table {
+        table-layout: fixed;
+    }
+
+    .moodle-cal-cell {
+        height: 112px;
+        vertical-align: top;
+        padding: 0.45rem 0.55rem;
+        background: #ffffff;
+    }
+
+    .moodle-cal-event-link {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 0.8rem;
+        color: #0d47a1;
+        text-decoration: none;
+        padding: 2px 4px;
+        border-radius: 4px;
+        margin-top: 3px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+        .moodle-cal-event-link:hover {
+            background-color: #eff6ff;
+            text-decoration: underline;
+        }
+
+    .event-dot-open {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        border: 2px solid #ea580c;
+        flex-shrink: 0;
+    }
+
+    .event-dot-close {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        border: 2px solid #dc2626;
+        background-color: #fee2e2;
+        flex-shrink: 0;
+    }
+
+    .moodle-event-modal-header {
+        background-color: #fbd5c4;
+        color: #1e293b;
+        border-bottom: none;
+        padding: 0.9rem 1.25rem;
+    }
+</style>
+
+<div class="pleasant-card p-4 mb-5">
+    @if (!string.IsNullOrEmpty(calendarMessage))
+    {
+        <div class="alert @(calendarMessage.StartsWith("Error") ? "alert-danger" : "alert-success") alert-dismissible fade show rounded-3 mb-3">
+            @calendarMessage
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    <!-- Top Controls: Course Filter Dropdown + Faculty "New event" Button -->
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+        <form method="get" asp-action="Calendar" class="d-flex align-items-center gap-2">
+            <input type="hidden" name="year" value="@targetYear" />
+            <input type="hidden" name="month" value="@targetMonth" />
+            <select name="courseId" class="form-select" style="min-width: 240px;" onchange="this.form.submit()">
+                <option value="">All courses</option>
+                @foreach (var c in courses)
+                {
+                    if (selectedCourseId == c.Id)
+                    {
+                        <option value="@c.Id" selected>@c.Title</option>
+                    }
+                    else
+                    {
+                        <option value="@c.Id">@c.Title</option>
+                    }
+                }
+            </select>
+        </form>
+
+        @if (isFaculty)
+        {
+            <button type="button" class="btn btn-primary fw-semibold px-3" data-bs-toggle="modal" data-bs-target="#newEventModal">
+                New event
+            </button>
+        }
+    </div>
+
+    <!-- Month Navigation Bar -->
+    <div class="d-flex justify-content-between align-items-center mb-3 px-1">
+        <a asp-action="Calendar"
+           asp-route-year="@prevMonthDate.Year"
+           asp-route-month="@prevMonthDate.Month"
+           asp-route-courseId="@selectedCourseId"
+           class="text-decoration-none fw-semibold text-primary">
+            &#9664; @prevMonthDate.ToString("MMMM")
+        </a>
+
+        <h4 class="fw-bold text-dark mb-0">@currentMonthDate.ToString("MMMM yyyy")</h4>
+
+        <a asp-action="Calendar"
+           asp-route-year="@nextMonthDate.Year"
+           asp-route-month="@nextMonthDate.Month"
+           asp-route-courseId="@selectedCourseId"
+           class="text-decoration-none fw-semibold text-primary">
+            @nextMonthDate.ToString("MMMM") &#9654;
+        </a>
+    </div>
+
+    <!-- Calendar Grid -->
+    <div class="table-responsive">
+        <table class="table table-bordered moodle-cal-table mb-0">
+            <thead class="table-light text-center">
+                <tr>
+                    <th>Mon</th>
+                    <th>Tue</th>
+                    <th>Wed</th>
+                    <th>Thu</th>
+                    <th>Fri</th>
+                    <th>Sat</th>
+                    <th>Sun</th>
+                </tr>
+            </thead>
+            <tbody>
+                @{
+                    int dayCounter = 1;
+                    for (int row = 0; row < 6 && dayCounter <= daysInMonth; row++)
+                    {
+                        <tr>
+                            @for (int col = 0; col < 7; col++)
+                            {
+                                if ((row == 0 && col < startOffset) || dayCounter > daysInMonth)
+                                {
+                                    <td class="moodle-cal-cell bg-light"></td>
+                                }
+                                else
+                                {
+                                    var cellDate = new DateTime(targetYear, targetMonth, dayCounter);
+                                    bool isToday = (cellDate == today);
+                                    bool isPastDate = (cellDate < today);
+                                    var dayEvents = Model.Where(e => e.EventDate.Date == cellDate).ToList();
+
+                                    <td class="moodle-cal-cell @(isToday ? "bg-primary-subtle" : "")">
+                                        <div class="d-flex justify-content-between align-items-center mb-1">
+                                            <span class="fw-bold small @(isToday ? "badge bg-primary" : (isPastDate ? "text-muted" : "text-primary"))">@dayCounter</span>
+                                            @if (isFaculty && !isPastDate)
+                                            {
+                                                <button type="button"
+                                                        class="btn btn-link btn-sm p-0 text-muted text-decoration-none"
+                                                        title="Schedule on @cellDate.ToString("dd MMM")"
+                                                        onclick="openScheduleForDate('@cellDate.ToString("yyyy-MM-dd")')">
+                                                    <i class="bi bi-plus-circle" style="font-size: 0.78rem;"></i>
+                                                </button>
+                                            }
+                                        </div>
+
+                                        @foreach (var ev in dayEvents)
+                                        {
+                                            bool isClose = ev.EventType == "Closes";
+                                            string formattedDateTime = ev.EventDate.ToString("dddd, d MMMM, h:mm tt");
+                                            string courseName = ev.Course?.Title ?? "All Courses";
+                                            string courseUrl = ev.CourseId.HasValue ? $"/Subjects/Details/{ev.CourseId.Value}" : "/Subjects";
+                                            string activityUrl = $"/Account/QuizOverview/{ev.Id}";
+
+                                            <a href="#"
+                                               class="moodle-cal-event-link"
+                                               title="@ev.Title (@courseName)"
+                                               onclick="showMoodleEventModal('@ev.Id', '@JavaScriptEncoder.Default.Encode(ev.Title)', '@JavaScriptEncoder.Default.Encode(formattedDateTime)', '@JavaScriptEncoder.Default.Encode(courseName)', '@courseUrl', '@activityUrl'); return false;">
+                                                <span class="@(isClose ? "event-dot-close" : "event-dot-open")"></span>
+                                                <span class="text-truncate">@ev.Title</span>
+                                            </a>
+                                        }
+                                    </td>
+                                    dayCounter++;
+                                }
+                            }
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Faculty Modal: Allocate Course Assessment / Deadline -->
+@if (isFaculty)
+{
+    <div class="modal fade" id="newEventModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow">
+                <form asp-action="CreateCalendarEvent" method="post">
+                    <div class="modal-header bg-primary text-white">
+                        <h5 class="modal-title fw-bold"><i class="bi bi-calendar-plus me-2"></i>New Course Event / Assessment</h5>
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold text-secondary">Assessment / Quiz Name *</label>
+                            <input type="text" name="title" class="form-control" placeholder="e.g., Problems on Trains / Unit 2 Quiz" required />
+                        </div>
+
+                        <div class="row g-2 mb-3">
+                            <div class="col-md-6">
+                                <label class="form-label small fw-bold text-secondary">Course *</label>
+                                <select id="modalCourseSelect" name="courseId" class="form-select" onchange="filterLessonsByCourse()">
+                                    <option value="">All Courses</option>
+                                    @foreach (var c in courses)
+                                    {
+                                        if (selectedCourseId == c.Id)
+                                        {
+                                            <option value="@c.Id" selected>@c.Title</option>
+                                        }
+                                        else
+                                        {
+                                            <option value="@c.Id">@c.Title</option>
+                                        }
+                                    }
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label small fw-bold text-secondary">Linked Module / Quiz (Optional)</label>
+                                <select id="modalLessonSelect" name="lessonId" class="form-select">
+                                    <option value="">-- Course Level Assessment --</option>
+                                    @foreach (var c in courses)
+                                    {
+                                        foreach (var l in c.Lessons)
+                                        {
+                                            <option value="@l.Id" data-course="@c.Id">@l.Title (@c.Title)</option>
+                                        }
+                                    }
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="row g-2 mb-3">
+                            <div class="col-md-6">
+                                <label class="form-label small fw-bold text-secondary">Opened Date &amp; Time *</label>
+                                <input type="datetime-local" id="modalOpenDateTime" name="openDateTime" class="form-control"
+                                       min="@minAllowedDateTime"
+                                       value="@DateTime.Now.ToString("yyyy-MM-ddTHH:mm")"
+                                       onchange="syncCloseMinDate()" required />
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label small fw-bold text-secondary">Closed / Deadline Date &amp; Time</label>
+                                <input type="datetime-local" id="modalCloseDateTime" name="closeDateTime" class="form-control"
+                                       min="@minAllowedDateTime" />
+                            </div>
+                        </div>
+
+                        <div class="row g-2 mb-3">
+                            <div class="col-md-6">
+                                <label class="form-label small fw-bold text-secondary">Time Limit (mins)</label>
+                                <input type="number" name="timeLimitMinutes" class="form-control" value="30" min="1" max="300" />
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label small fw-bold text-secondary">Grade to Pass (%)</label>
+                                <input type="number" name="passPercentage" class="form-control" value="50" min="1" max="100" />
+                            </div>
+                        </div>
+
+                        <div class="mb-2">
+                            <label class="form-label small fw-bold text-secondary">Instructions</label>
+                            <textarea name="description" class="form-control" rows="2" placeholder="Optional assessment guidelines..."></textarea>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-primary fw-bold px-4">Save</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+}
+
+<!-- Moodle-Style Event Popup Modal -->
+<div class="modal fade" id="moodleEventDetailModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 460px;">
+        <div class="modal-content border-0 shadow-lg rounded-3 overflow-hidden">
+            <div class="modal-header moodle-event-modal-header">
+                <h5 class="modal-title fw-bold mb-0" id="moodleEvTitle" style="font-size: 1.05rem;">Event Title</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body px-4 py-3">
+                <div class="d-flex align-items-start gap-3 mb-2.5">
+                    <i class="bi bi-clock text-secondary mt-1"></i>
+                    <div id="moodleEvDateTime" class="text-dark" style="font-size: 0.93rem;"></div>
+                </div>
+                <div class="d-flex align-items-start gap-3 mb-2.5">
+                    <i class="bi bi-calendar-event text-secondary mt-1"></i>
+                    <div class="text-dark" style="font-size: 0.93rem;">Course event</div>
+                </div>
+                <div class="d-flex align-items-start gap-3">
+                    <i class="bi bi-mortarboard-fill text-secondary mt-1"></i>
+                    <div>
+                        <a id="moodleEvCourseLink" href="#" class="text-decoration-none fw-semibold" style="color: #0d47a1; font-size: 0.93rem;">
+                            Course Name
+                        </a>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer border-top-0 pt-0 pb-3 px-4 justify-content-between">
+                @if (isFaculty)
+                {
+                    <form asp-action="DeleteCalendarEvent" method="post" class="m-0">
+                        <input type="hidden" name="id" id="deleteEventId" />
+                        <input type="hidden" name="year" value="@targetYear" />
+                        <input type="hidden" name="month" value="@targetMonth" />
+                        <input type="hidden" name="courseId" value="@selectedCourseId" />
+                        <button type="submit" class="btn btn-link btn-sm text-danger text-decoration-none p-0">
+                            Delete
+                        </button>
+                    </form>
+                }
+                else
+                {
+                    <span></span>
+                }
+                <a id="moodleGoToActivityBtn" href="#" class="text-decoration-none fw-semibold" style="color: #0d47a1; font-size: 0.93rem;">
+                    Go to activity
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        function syncCloseMinDate() {
+            var openVal = $("#modalOpenDateTime").val();
+            if (openVal) {
+                $("#modalCloseDateTime").attr("min", openVal);
+                var closeVal = $("#modalCloseDateTime").val();
+                if (closeVal && closeVal < openVal) {
+                    $("#modalCloseDateTime").val(openVal);
+                }
+            }
+        }
+
+        function openScheduleForDate(dateStr) {
+            var openVal = dateStr + "T09:00";
+            $("#modalOpenDateTime").val(openVal);
+            $("#modalCloseDateTime").val("").attr("min", openVal);
+            filterLessonsByCourse();
+            var modal = new bootstrap.Modal(document.getElementById('newEventModal'));
+            modal.show();
+        }
+
+        function filterLessonsByCourse() {
+            var selectedCourse = $("#modalCourseSelect").val();
+            $("#modalLessonSelect option").each(function () {
+                var cId = $(this).data("course");
+                if (!cId || !selectedCourse || cId == selectedCourse) {
+                    $(this).show();
+                } else {
+                    $(this).hide();
+                }
+            });
+            $("#modalLessonSelect").val("");
+        }
+
+        function showMoodleEventModal(id, title, dateTimeStr, courseName, courseUrl, activityUrl) {
+            $("#deleteEventId").val(id);
+            $("#moodleEvTitle").text(title);
+            $("#moodleEvDateTime").text(dateTimeStr);
+            $("#moodleEvCourseLink").text(courseName).attr("href", courseUrl);
+            $("#moodleGoToActivityBtn").attr("href", activityUrl);
+
+            var modal = new bootstrap.Modal(document.getElementById('moodleEventDetailModal'));
+            modal.show();
+        }
+    </script>
+}

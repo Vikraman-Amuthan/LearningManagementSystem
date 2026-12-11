@@ -1,0 +1,70 @@
+﻿@model List<System.IO.FileInfo>
+@{
+    ViewData["Title"] = "Private files";
+    string userId = ViewBag.UserId as string ?? "general";
+    string? msg = TempData["FileMessage"] as string;
+}
+
+<div class="pleasant-card p-4 mb-5">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+            <h3 class="fw-bold text-dark mb-1"><i class="bi bi-folder2-open text-primary me-2"></i>Private files</h3>
+            <p class="text-muted small mb-0">Personal study notes, lab PDFs, and reference files stored in your KIOT LMS workspace.</p>
+        </div>
+    </div>
+
+    @if (!string.IsNullOrEmpty(msg))
+    {
+        <div class="alert alert-info py-2 small">@msg</div>
+    }
+
+    <form asp-action="UploadPrivateFile" method="post" enctype="multipart/form-data" class="border rounded-3 p-3 bg-light mb-4">
+        <div class="row g-2 align-items-center">
+            <div class="col-md-9">
+                <input type="file" name="file" class="form-control" required />
+            </div>
+            <div class="col-md-3 d-grid">
+                <button type="submit" class="btn btn-primary fw-bold">
+                    <i class="bi bi-cloud-upload me-1"></i>Upload File
+                </button>
+            </div>
+        </div>
+    </form>
+
+    @if (!Model.Any())
+    {
+        <p class="text-muted text-center py-4 mb-0">No private files uploaded yet.</p>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-hover align-middle">
+                <thead class="table-light">
+                    <tr>
+                        <th>File Name</th>
+                        <th>Size</th>
+                        <th>Uploaded</th>
+                        <th class="text-end">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var f in Model)
+                    {
+                        <tr>
+                            <td class="fw-semibold"><i class="bi bi-file-earmark-text text-primary me-2"></i>@f.Name</td>
+                            <td class="text-muted small">@((f.Length / 1024.0).ToString("F1")) KB</td>
+                            <td class="text-muted small">@f.LastWriteTime.ToString("dd MMM yyyy, hh:mm tt")</td>
+                            <td class="text-end">
+                                <a href="/uploads/private/@userId/@f.Name" target="_blank" class="btn btn-outline-primary btn-sm me-1">Open</a>
+                                <form asp-action="DeletePrivateFile" method="post" class="d-inline">
+                                    <input type="hidden" name="fileName" value="@f.Name" />
+                                    <button type="submit" class="btn btn-outline-danger btn-sm">Delete</button>
+                                </form>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>

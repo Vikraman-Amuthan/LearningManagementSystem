@@ -1,0 +1,176 @@
+﻿@using Microsoft.AspNetCore.Identity
+@using LearningManagementSystem.Models
+@inject UserManager<ApplicationUser> UserManager
+@{
+    ViewData["Title"] = "KIOT AI Tutor";
+    var courses = ViewBag.Courses as List<Course> ?? new List<Course>();
+    int? selectedCourseId = ViewBag.SelectedCourseId as int?;
+
+    string displayName = User.Identity?.Name ?? "Student";
+    if (User.Identity != null && User.Identity.IsAuthenticated)
+    {
+        var currentUser = await UserManager.GetUserAsync(User);
+        if (currentUser != null && !string.IsNullOrWhiteSpace(currentUser.FullName))
+        {
+            displayName = currentUser.FullName;
+        }
+    }
+}
+
+<style>
+    .full-chat-wrapper {
+        height: calc(100vh - 165px);
+        min-height: 520px;
+        display: flex;
+        flex-direction: column;
+        background: #ffffff;
+        border-radius: 16px;
+        border: 1px solid rgba(13, 71, 161, 0.12);
+        box-shadow: 0 8px 30px rgba(13, 71, 161, 0.06);
+        overflow: hidden;
+    }
+    .full-chat-messages {
+        flex: 1;
+        overflow-y: auto;
+        padding: 1.5rem;
+        background: #f8fafc;
+    }
+    .chat-bubble-user {
+        background: #0d47a1;
+        color: #ffffff;
+        padding: 0.85rem 1.15rem;
+        border-radius: 16px 16px 4px 16px;
+        max-width: 75%;
+        margin-left: auto;
+        margin-bottom: 1rem;
+        font-size: 0.96rem;
+        line-height: 1.5;
+    }
+    .chat-bubble-ai {
+        background: #ffffff;
+        color: #1e293b;
+        border: 1px solid #e2e8f0;
+        padding: 1rem 1.25rem;
+        border-radius: 16px 16px 16px 4px;
+        max-width: 82%;
+        margin-right: auto;
+        margin-bottom: 1rem;
+        font-size: 0.96rem;
+        line-height: 1.65;
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.02);
+    }
+    .chat-bubble-ai strong {
+        color: #0f172a;
+        font-weight: 700;
+    }
+    .chat-bubble-ai code {
+        background: #f1f5f9;
+        color: #b91c1c;
+        padding: 2px 6px;
+        border-radius: 4px;
+        font-size: 0.9em;
+    }
+    .chat-bubble-ai pre {
+        background: #0f172a;
+        color: #f8fafc;
+        padding: 0.85rem 1rem;
+        border-radius: 8px;
+        overflow-x: auto;
+        margin: 0.6rem 0;
+    }
+    .chat-bubble-ai pre code {
+        background: transparent;
+        color: inherit;
+        padding: 0;
+    }
+</style>
+
+<div class="full-chat-wrapper mb-4">
+    <div class="bg-primary text-white px-4 py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div class="d-flex align-items-center gap-2">
+            <i class="bi bi-robot fs-4"></i>
+            <div>
+                <h5 class="fw-bold mb-0">KIOT LMS AI Tutor</h5>
+                <small class="opacity-75">Ask doubts, summarize unit notes, or practice exam questions</small>
+            </div>
+        </div>
+
+        <div class="d-flex align-items-center gap-2">
+            <select id="fullChatCourseSelect" class="form-select form-select-sm" style="min-width: 240px;">
+                <option value="">General Academic Mode (All Subjects)</option>
+                @foreach (var c in courses)
+                {
+                    if (selectedCourseId == c.Id)
+                    {
+                        <option value="@c.Id" selected>@c.Title</option>
+                    }
+                    else
+                    {
+                        <option value="@c.Id">@c.Title</option>
+                    }
+                }
+            </select>
+            <button type="button" class="btn btn-outline-light btn-sm fw-semibold" onclick="clearFullChat()">
+                <i class="bi bi-trash3 me-1"></i>Clear
+            </button>
+        </div>
+    </div>
+
+    <div id="fullChatMessages" class="full-chat-messages">
+        <div class="chat-bubble-ai">
+            Hello <strong>@displayName</strong>! Welcome to your full-screen <strong>KIOT AI Study Assistant</strong>.<br />
+            Select any department course from the top-right dropdown to ask questions directly from its unit notes, or ask any engineering concept below.
+        </div>
+    </div>
+
+    <div class="bg-white border-top p-3">
+        <div class="input-group input-group-lg">
+            <input type="text" id="fullChatInput" class="form-control"
+                   placeholder="Ask your question here (e.g., Explain embedded systems with real-world examples)..."
+                   onkeypress="if(event.key==='Enter') sendFullChatMessage()" />
+            <button class="btn btn-primary fw-bold px-4" type="button" onclick="sendFullChatMessage()">
+                <i class="bi bi-send-fill me-1"></i>Send
+            </button>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        // Hide the small corner floating widget while on the dedicated full-screen page
+        $("#kiotAiWidget").addClass("d-none");
+
+        function clearFullChat() {
+            $("#fullChatMessages").html(
+                '<div class="chat-bubble-ai">Chat cleared. Ask your next question whenever you are ready!</div>'
+            );
+        }
+
+        function sendFullChatMessage() {
+            var input = $("#fullChatInput");
+            var msg = input.val().trim();
+            if (!msg) return;
+
+            var box = $("#fullChatMessages");
+            box.append('<div class="chat-bubble-user">' + $('<div>').text(msg).html() + '</div>');
+            input.val("");
+            box.scrollTop(box[0].scrollHeight);
+
+            var typingId = "full_typing_" + Date.now();
+            box.append('<div id="' + typingId + '" class="chat-bubble-ai text-muted"><span class="spinner-border spinner-border-sm me-2"></span>Thinking...</div>');
+            box.scrollTop(box[0].scrollHeight);
+
+            var courseId = $("#fullChatCourseSelect").val() || null;
+
+            $.post("/AiChat/Ask", { message: msg, courseId: courseId }, function (res) {
+                $("#" + typingId).remove();
+                var formattedHtml = formatAiMarkdown(res.reply);
+                box.append('<div class="chat-bubble-ai">' + formattedHtml + '</div>');
+                box.scrollTop(box[0].scrollHeight);
+            }).fail(function () {
+                $("#" + typingId).remove();
+                box.append('<div class="chat-bubble-ai text-danger">Unable to reach AI service. Please try again.</div>');
+            });
+        }
+    </script>
+}

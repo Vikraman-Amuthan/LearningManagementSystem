@@ -1,0 +1,85 @@
+body {
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    background: linear-gradient(rgba(15, 23, 42, 0.85), rgba(15, 23, 42, 0.92)), url('https://images.unsplash.com/photo-1541339907198-e08756dedf3f?auto=format&fit=crop&w=1920&q=80') no-repeat center center fixed;
+    background-size: cover;
+    color: #f8fafc;
+    min-height: 100vh;
+}
+
+.navbar-glass {
+    background: rgba(15, 23, 42, 0.88) !important;
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.hero-banner {
+    background: linear-gradient(135deg, rgba(29, 78, 216, 0.82), rgba(109, 40, 217, 0.85)), url('https://images.unsplash.com/photo-1523050854058-8df90110c9f1?auto=format&fit=crop&w=1600&q=80') center/cover;
+    border-radius: 20px;
+    padding: 4rem 2.5rem;
+    box-shadow: 0 20px 40px rgba(0, 0, 0, 0.45);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+}
+
+.glass-card {
+    background: rgba(30, 41, 59, 0.80);
+    backdrop-filter: blur(14px);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 16px;
+    color: #f8fafc;
+    transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+    .glass-card:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 15px 30px rgba(0, 0, 0, 0.45);
+    }
+
+.course-thumb {
+    height: 190px;
+    object-fit: cover;
+    border-top-left-radius: 16px;
+    border-top-right-radius: 16px;
+}
+
+.form-control, .form-select {
+    background-color: rgba(15, 23, 42, 0.75);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    color: #fff;
+}
+
+    .form-control:focus, .form-select:focus {
+        background-color: rgba(15, 23, 42, 0.95);
+        color: #fff;
+        border-color: #3b82f6;
+        box-shadow: 0 0 0 0.2rem rgba(59, 130, 246, 0.25);
+    }
+
+.certificate-frame {
+    background: linear-gradient(rgba(255, 255, 255, 0.96), rgba(255, 255, 255, 0.96)), url('https://images.unsplash.com/photo-1557683316-973673baf926?auto=format&fit=crop&w=1400&q=80') center/cover;
+    color: #1e293b;
+    border: 12px double #1d4ed8;
+    border-radius: 12px;
+    padding: 3.5rem;
+    box-shadow: 0 25px 50px rgba(0, 0, 0, 0.6);
+}
+
+@media print {
+    body * {
+        visibility: hidden;
+    }
+
+    #printableCertificate, #printableCertificate * {
+        visibility: visible;
+    }
+
+    #printableCertificate {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 100%;
+    }
+
+    .no-print {
+        display: none !important;
+    }
+}

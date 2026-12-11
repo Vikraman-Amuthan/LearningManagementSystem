@@ -1,0 +1,87 @@
+﻿@model List<LearningManagementSystem.Models.Enrollment>
+@{
+    ViewData["Title"] = "Reports";
+    var progresses = ViewBag.Progresses as List<LearningManagementSystem.Models.LessonProgress> ?? new List<LearningManagementSystem.Models.LessonProgress>();
+    int totalCourses = Model.Count;
+    int completedCourses = Model.Count(e => e.IsCompleted);
+    int totalUnitsDone = progresses.Count;
+}
+
+<div class="pleasant-card p-4 mb-5">
+    <h3 class="fw-bold text-dark mb-1"><i class="bi bi-file-earmark-bar-graph text-primary me-2"></i>Learning Activity Reports</h3>
+    <p class="text-muted small mb-4">Summary of your course enrollments, module completion progress, and earned certificates.</p>
+
+    <div class="row g-3 mb-4">
+        <div class="col-md-4">
+            <div class="p-3 rounded-3 bg-primary-subtle text-primary">
+                <div class="small fw-bold text-uppercase">Enrolled Courses</div>
+                <div class="fs-2 fw-bold">@totalCourses</div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="p-3 rounded-3 bg-success-subtle text-success">
+                <div class="small fw-bold text-uppercase">Completed Units</div>
+                <div class="fs-2 fw-bold">@totalUnitsDone</div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="p-3 rounded-3 bg-warning-subtle text-warning">
+                <div class="small fw-bold text-uppercase">Certificates Earned</div>
+                <div class="fs-2 fw-bold">@completedCourses</div>
+            </div>
+        </div>
+    </div>
+
+    @if (!Model.Any())
+    {
+        <div class="text-center py-4">
+            <p class="text-muted mb-3">No enrolled courses to report yet.</p>
+            <a asp-controller="Subjects" asp-action="Index" class="btn btn-primary btn-sm fw-bold">Browse Courses</a>
+        </div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-bordered align-middle">
+                <thead class="table-light">
+                    <tr>
+                        <th>Course</th>
+                        <th>Department / Category</th>
+                        <th>Progress</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in Model)
+                    {
+                        if (item.Course == null) continue;
+                        int total = item.Course.Lessons.Count;
+                        int done = progresses.Count(p => item.Course.Lessons.Any(l => l.Id == p.LessonId));
+                        int pct = total > 0 ? (int)((double)done / total * 100) : 0;
+
+                        <tr>
+                            <td class="fw-bold text-primary">@item.Course.Title</td>
+                            <td class="text-muted">@item.Course.Category</td>
+                            <td>
+                                <div class="progress" style="height: 8px;">
+                                    <div class="progress-bar bg-primary" style="width: @pct%"></div>
+                                </div>
+                                <small class="text-muted">@done of @total units (@pct%)</small>
+                            </td>
+                            <td>
+                                @if (item.IsCompleted)
+                                {
+                                    <span class="badge bg-success">Completed</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-warning-subtle text-warning">In Progress</span>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>

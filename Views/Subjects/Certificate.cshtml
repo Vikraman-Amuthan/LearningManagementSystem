@@ -1,0 +1,33 @@
+﻿@model LearningManagementSystem.Models.Enrollment
+@{
+    ViewData["Title"] = "Course Certificate";
+}
+
+<div class="text-end mb-3 no-print">
+    <button onclick="window.print()" class="btn btn-primary btn-lg">
+        <i class="bi bi-printer-fill me-2"></i>Print / Save as PDF
+    </button>
+</div>
+
+<div id="printableCertificate" class="certificate-frame text-center my-4">
+    <h4 class="text-uppercase tracking-widest text-primary fw-bold mb-1">Knowledge Institute of Technology</h4>
+    <p class="text-muted small mb-3">Autonomous Institution • Digital Learning & Skill Development Center</p>
+    <h1 class="display-4 fw-bold mb-4" style="font-family: Georgia, serif;">Certificate of Completion</h1>
+    <p class="fs-5 text-muted">This is to certify that</p>
+    <h2 class="display-5 fw-bold text-dark my-3 border-bottom border-dark d-inline-block px-5 pb-2">
+        @ViewBag.StudentName
+    </h2>
+    <p class="fs-5 text-muted mt-3">has successfully completed all modules and assessments for the course</p>
+    <h3 class="fw-bold text-primary my-3">@Model.Course?.Title</h3>
+
+    <div class="row mt-5 pt-4 text-start">
+        <div class="col-6">
+            <p class="mb-0 fw-bold">@(Model.Course?.Instructor?.FullName ?? "Faculty Coordinator")</p>
+            <small class="text-muted">Course Faculty, Knowledge Institute of Technology</small>
+        </div>
+        <div class="col-6 text-end">
+            <p class="mb-0 fw-bold">Issued: @Model.CompletedDate?.ToString("MMMM dd, yyyy")</p>
+            <small class="text-muted">Certificate ID: <strong>@Model.CertificateCode</strong></small>
+        </div>
+    </div>
+</div>

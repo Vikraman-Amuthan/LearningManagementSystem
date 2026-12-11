@@ -1,0 +1,359 @@
+﻿@using Microsoft.AspNetCore.Identity
+@using LearningManagementSystem.Models
+@inject UserManager<ApplicationUser> UserManager
+@{
+    string displayName = User.Identity?.Name ?? "Student";
+    string userEmail = User.Identity?.Name ?? "";
+    string userInitials = "U";
+
+    if (User.Identity != null && User.Identity.IsAuthenticated)
+    {
+        var currentUser = await UserManager.GetUserAsync(User);
+        if (currentUser != null)
+        {
+            userEmail = currentUser.Email ?? userEmail;
+            if (!string.IsNullOrWhiteSpace(currentUser.FullName))
+            {
+                displayName = currentUser.FullName;
+            }
+        }
+
+        var nameParts = displayName.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        userInitials = nameParts.Length >= 2
+            ? $"{nameParts[0][0]}{nameParts[^1][0]}".ToUpper()
+            : (nameParts.Length == 1 && nameParts[0].Length >= 2 ? nameParts[0][..2].ToUpper() : displayName[..1].ToUpper());
+    }
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - KIOT LMS</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet" />
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
+    <style>
+        :root {
+            --kiot-blue: #0d47a1;
+            --kiot-light-bg: #f4f7fb;
+        }
+        body {
+            background-color: var(--kiot-light-bg);
+            color: #1e293b;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            transition: font-size 0.2s ease, filter 0.2s ease;
+        }
+        body.a11y-large-text {
+            font-size: 1.12rem;
+        }
+        body.a11y-high-contrast {
+            filter: contrast(1.18);
+        }
+        .navbar-kiot {
+            background: #ffffff;
+            border-bottom: 1px solid rgba(13, 71, 161, 0.1);
+            box-shadow: 0 2px 12px rgba(0, 0, 0, 0.03);
+        }
+        .navbar-brand-text {
+            color: var(--kiot-blue);
+            font-weight: 800;
+            letter-spacing: 0.4px;
+            font-size: 1.05rem;
+        }
+        .pleasant-card {
+            background: #ffffff;
+            border: 1px solid rgba(0, 0, 0, 0.05);
+            border-radius: 16px;
+            box-shadow: 0 6px 24px rgba(13, 71, 161, 0.05);
+        }
+        .moodle-avatar-btn {
+            background: transparent;
+            border: none;
+            padding: 4px 8px;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            color: #1e293b;
+            font-weight: 600;
+            font-size: 0.92rem;
+            border-radius: 50px;
+        }
+        .moodle-avatar-btn:hover, .moodle-avatar-btn:focus {
+            background-color: #f1f5f9;
+            color: #0f172a;
+        }
+        .moodle-avatar-circle {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            background-color: #e9ecef;
+            color: #334155;
+            font-weight: 600;
+            font-size: 0.85rem;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            letter-spacing: 0.5px;
+        }
+        .moodle-dropdown-menu {
+            min-width: 215px;
+            border: 1px solid #dee2e6;
+            border-radius: 8px;
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.08);
+            padding: 0.4rem 0;
+            margin-top: 0.45rem !important;
+        }
+        .moodle-dropdown-menu .dropdown-item {
+            padding: 0.5rem 1.25rem;
+            font-size: 0.92rem;
+            color: #212529;
+        }
+        .moodle-dropdown-menu .dropdown-item:hover {
+            background-color: #f1f5f9;
+            color: #0d47a1;
+        }
+        .moodle-dropdown-menu .dropdown-divider {
+            margin: 0.35rem 0;
+            border-color: #e9ecef;
+        }
+        main {
+            flex: 1;
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <nav class="navbar navbar-expand-lg navbar-kiot py-2.5 mb-4">
+            <div class="container">
+                <a class="navbar-brand d-flex align-items-center gap-2" asp-controller="Home" asp-action="Index">
+                    <img src="/images/kiot_logo.png" alt="KIOT Logo" style="height: 40px; width: auto;" />
+                    <span class="navbar-brand-text">KNOWLEDGE INSTITUTE OF TECHNOLOGY</span>
+                </a>
+                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNavbar">
+                    <span class="navbar-toggler-icon"></span>
+                </button>
+                <div class="collapse navbar-collapse" id="mainNavbar">
+                    <ul class="navbar-nav me-auto ms-3 gap-2">
+                        <li class="nav-item">
+                            <a class="nav-link fw-semibold text-dark" asp-controller="Home" asp-action="Index">Home</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link fw-semibold text-dark" asp-controller="Subjects" asp-action="Index">Courses</a>
+                        </li>
+                        @if (User.Identity != null && User.Identity.IsAuthenticated)
+                        {
+                            <li class="nav-item">
+                                <a class="nav-link fw-semibold text-primary" asp-controller="AiChat" asp-action="Index">
+                                    <i class="bi bi-stars me-1"></i>AI Tutor
+                                </a>
+                            </li>
+                        }
+                        @if (User.IsInRole("Instructor") || User.IsInRole("Admin"))
+                        {
+                            <li class="nav-item">
+                                <a class="nav-link fw-semibold text-primary" asp-controller="Subjects" asp-action="Create">
+                                    <i class="bi bi-plus-circle me-1"></i>Create Course
+                                </a>
+                            </li>
+                        }
+                    </ul>
+
+                    <div class="d-flex align-items-center gap-2">
+                        @if (User.Identity != null && User.Identity.IsAuthenticated)
+                        {
+                            <div class="dropdown">
+                                <button class="moodle-avatar-btn dropdown-toggle" type="button" id="moodleUserMenu"
+                                        data-bs-toggle="dropdown" aria-expanded="false">
+                                    <span class="moodle-avatar-circle">@userInitials</span>
+                                    <span>@displayName</span>
+                                </button>
+                                <ul class="dropdown-menu dropdown-menu-end moodle-dropdown-menu" aria-labelledby="moodleUserMenu">
+                                    <li>
+                                        <a class="dropdown-item" href="#" data-bs-toggle="modal" data-bs-target="#accessibilityModal">
+                                            Accessibility
+                                        </a>
+                                    </li>
+                                    <li><hr class="dropdown-divider" /></li>
+                                    <li>
+                                        <a class="dropdown-item" asp-controller="Account" asp-action="Profile">Profile</a>
+                                    </li>
+                                    <li>
+                                        <a class="dropdown-item" asp-controller="Account" asp-action="Grades">Grades</a>
+                                    </li>
+                                    <li>
+                                        <a class="dropdown-item" asp-controller="Account" asp-action="Calendar">Calendar</a>
+                                    </li>
+                                    <li>
+                                        <a class="dropdown-item" asp-controller="Account" asp-action="PrivateFiles">Private files</a>
+                                    </li>
+                                    <li>
+                                        <a class="dropdown-item" asp-controller="Account" asp-action="Reports">Reports</a>
+                                    </li>
+                                    <li><hr class="dropdown-divider" /></li>
+                                    <li>
+                                        <a class="dropdown-item" asp-controller="Account" asp-action="Preferences">Preferences</a>
+                                    </li>
+                                    <li><hr class="dropdown-divider" /></li>
+                                    <li>
+                                        <form asp-controller="Account" asp-action="Logout" method="post" class="m-0">
+                                            <button type="submit" class="dropdown-item">Log out</button>
+                                        </form>
+                                    </li>
+                                </ul>
+                            </div>
+                        }
+                        else
+                        {
+                            <a asp-controller="Account" asp-action="Login" class="btn btn-outline-primary btn-sm fw-semibold px-3">Login</a>
+                            <a asp-controller="Account" asp-action="Register" class="btn btn-primary btn-sm fw-semibold px-3">Register</a>
+                        }
+                    </div>
+                </div>
+            </div>
+        </nav>
+    </header>
+
+    <main class="container">
+        @RenderBody()
+    </main>
+
+    <!-- Accessibility Settings Modal -->
+    <div class="modal fade" id="accessibilityModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow">
+                <div class="modal-header">
+                    <h5 class="modal-title fw-bold">Accessibility Preferences</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="form-check form-switch mb-3">
+                        <input class="form-check-input" type="checkbox" id="toggleLargeText" onchange="applyA11ySettings()">
+                        <label class="form-check-label fw-semibold" for="toggleLargeText">Larger Readable Font Size</label>
+                    </div>
+                    <div class="form-check form-switch">
+                        <input class="form-check-input" type="checkbox" id="toggleHighContrast" onchange="applyA11ySettings()">
+                        <label class="form-check-label fw-semibold" for="toggleHighContrast">Enhanced High Contrast Mode</label>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-primary btn-sm fw-semibold" data-bs-dismiss="modal">Done</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <footer class="bg-white border-top py-3 mt-auto text-center text-muted small">
+        <div class="container">
+            &copy; @DateTime.Now.Year Knowledge Institute of Technology (KIOT) &bull; Digital Learning Management Portal
+        </div>
+    </footer>
+
+    <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+
+    <script>
+        function applyA11ySettings() {
+            var large = $("#toggleLargeText").is(":checked");
+            var contrast = $("#toggleHighContrast").is(":checked");
+            $("body").toggleClass("a11y-large-text", large);
+            $("body").toggleClass("a11y-high-contrast", contrast);
+            localStorage.setItem("kiot_a11y_large", large ? "1" : "0");
+            localStorage.setItem("kiot_a11y_contrast", contrast ? "1" : "0");
+        }
+        $(function () {
+            if (localStorage.getItem("kiot_a11y_large") === "1") {
+                $("#toggleLargeText").prop("checked", true);
+                $("body").addClass("a11y-large-text");
+            }
+            if (localStorage.getItem("kiot_a11y_contrast") === "1") {
+                $("#toggleHighContrast").prop("checked", true);
+                $("body").addClass("a11y-high-contrast");
+            }
+        });
+    </script>
+
+    @if (User.Identity != null && User.Identity.IsAuthenticated)
+    {
+        <div id="kiotAiWidget" style="position: fixed; bottom: 22px; right: 22px; z-index: 1055;">
+            <div id="kiotAiWindow" class="card shadow-lg border-0 d-none mb-2" style="width: 390px; border-radius: 16px; overflow: hidden;">
+                <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center py-2.5">
+                    <span class="fw-bold"><i class="bi bi-robot me-2"></i>KIOT LMS AI Tutor</span>
+                    <div class="d-flex align-items-center gap-2">
+                        <a asp-controller="AiChat" asp-action="Index" class="text-white text-decoration-none" title="Open Full-Screen AI Tutor">
+                            <i class="bi bi-arrows-fullscreen"></i>
+                        </a>
+                        <button type="button" class="btn-close btn-close-white btn-sm" onclick="$('#kiotAiWindow').addClass('d-none')"></button>
+                    </div>
+                </div>
+                <div id="kiotAiMessages" class="card-body bg-light" style="height: 330px; overflow-y: auto; font-size: 0.92rem; line-height: 1.55;">
+                    <div class="p-2.5 bg-white rounded-3 border mb-2">
+                        Hello <strong>@displayName</strong>! Ask me anything about your courses, formulas, or module notes directly here.
+                    </div>
+                </div>
+                <div class="card-footer bg-white p-2">
+                    <div class="input-group input-group-sm">
+                        <input type="text" id="kiotAiInput" class="form-control" placeholder="Ask a question..." onkeypress="if(event.key==='Enter') sendKiotAiMessage()" />
+                        <button class="btn btn-primary fw-bold" type="button" onclick="sendKiotAiMessage()">Send</button>
+                    </div>
+                </div>
+            </div>
+
+            <button type="button" class="btn btn-primary rounded-pill shadow-lg px-3 py-2 fw-bold float-end"
+                    onclick="$('#kiotAiWindow').toggleClass('d-none'); $('#kiotAiInput').focus();">
+                <i class="bi bi-chat-dots-fill me-1"></i> AI Tutor
+            </button>
+        </div>
+
+        <script>
+            function formatAiMarkdown(rawText) {
+                if (!rawText) return "";
+                var html = $('<div>').text(rawText).html();
+                html = html.replace(/```([\s\S]*?)```/g, '<pre><code>$1</code></pre>');
+                html = html.replace(/`([^`]+)`/g, '<code>$1</code>');
+                html = html.replace(/^###\s+(.*)$/gm, '<strong class="d-block mt-2 mb-1">$1</strong>');
+                html = html.replace(/^##\s+(.*)$/gm, '<strong class="d-block fs-6 mt-2 mb-1">$1</strong>');
+                html = html.replace(/\*\*([\s\S]*?)\*\*/g, '<strong>$1</strong>');
+                html = html.replace(/(^|[^\*])\*([^\*\n]+)\*(?!\*)/g, '$1<em>$2</em>');
+                html = html.replace(/^\s*[\*\-]\s+(.*)$/gm, '&bull; $1');
+                html = html.replace(/\n/g, '<br>');
+                return html;
+            }
+
+            function sendKiotAiMessage() {
+                var input = $("#kiotAiInput");
+                var msg = input.val().trim();
+                if (!msg) return;
+
+                var box = $("#kiotAiMessages");
+                box.append('<div class="p-2 bg-primary text-white rounded-3 mb-2 ms-4 text-end">' + $('<div>').text(msg).html() + '</div>');
+                input.val("");
+                box.scrollTop(box[0].scrollHeight);
+
+                var typingId = "typing_" + Date.now();
+                box.append('<div id="' + typingId + '" class="p-2 bg-white rounded-3 border mb-2 text-muted small">Thinking...</div>');
+                box.scrollTop(box[0].scrollHeight);
+
+                var urlParams = new URLSearchParams(window.location.search);
+                var pathParts = window.location.pathname.split('/');
+                var courseId = (pathParts[1] === "Subjects" && !isNaN(pathParts[3])) ? pathParts[3] : null;
+                var lessonId = urlParams.get("lessonId");
+
+                $.post("/AiChat/Ask", { message: msg, courseId: courseId, lessonId: lessonId }, function (res) {
+                    $("#" + typingId).remove();
+                    var safeHtml = formatAiMarkdown(res.reply);
+                    box.append('<div class="p-2.5 bg-white rounded-3 border mb-2 me-3">' + safeHtml + '</div>');
+                    box.scrollTop(box[0].scrollHeight);
+                }).fail(function () {
+                    $("#" + typingId).remove();
+                    box.append('<div class="p-2 bg-danger-subtle text-danger rounded-3 border mb-2 me-3">Unable to connect to AI service.</div>');
+                });
+            }
+        </script>
+    }
+
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

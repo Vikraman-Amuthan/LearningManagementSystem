@@ -1,0 +1,177 @@
+﻿@{
+    ViewData["Title"] = "Register";
+    string selectedRole = ViewBag.Role as string ?? "Student";
+    bool isFacultyDefault = selectedRole == "Instructor";
+}
+
+<style>
+    .auth-card {
+        background: #ffffff;
+        border: 1px solid rgba(0, 0, 0, 0.05);
+        border-radius: 20px;
+        box-shadow: 0 10px 40px rgba(0, 0, 0, 0.04);
+        overflow: hidden;
+    }
+
+    .brand-section {
+        background: linear-gradient(135deg, #fbfcfe 0%, #f0f4f9 100%);
+        padding: 2.25rem 2rem 1.25rem;
+        text-align: center;
+        border-bottom: 1px solid rgba(0, 0, 0, 0.03);
+    }
+
+        .brand-section img {
+            height: 95px;
+            width: auto;
+            margin-bottom: 0.75rem;
+        }
+
+    .form-control, .form-select {
+        border-radius: 8px;
+        padding: 0.65rem 1rem;
+        border: 1px solid rgba(0, 0, 0, 0.12);
+        background-color: #fafbfc;
+    }
+
+        .form-control:focus, .form-select:focus {
+            border-color: var(--kiot-blue);
+            background-color: #ffffff;
+            box-shadow: 0 0 0 4px rgba(13, 71, 161, 0.08);
+        }
+</style>
+
+<div class="row justify-content-center mt-4 mb-5">
+    <div class="col-md-5">
+        <div class="auth-card">
+            <div class="brand-section">
+                <img src="/images/kiot_logo.png" alt="KIOT College Logo" />
+                <h4 class="fw-bold mb-1" style="color: var(--kiot-blue);">Create KIOT LMS Account</h4>
+                <p class="text-muted small mb-0">Register as a Student or Faculty member</p>
+            </div>
+
+            <div class="p-4">
+                @if (ViewBag.Error != null)
+                {
+                    <div class="alert alert-danger small py-2 mb-3">
+                        <i class="bi bi-exclamation-triangle-fill me-1"></i>@ViewBag.Error
+                    </div>
+                }
+
+                <form asp-controller="Account" asp-action="Register" method="post" id="registerForm" autocomplete="off">
+                    @Html.AntiForgeryToken()
+
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold text-secondary small">Account Type *</label>
+                        <div class="btn-group w-100" role="group">
+                            <input type="radio" class="btn-check" name="role" id="regRoleStudent" value="Student"
+                                   checked="@(!isFacultyDefault)" onchange="toggleRegisterFields()">
+                            <label class="btn btn-outline-primary btn-sm fw-bold py-2" for="regRoleStudent">
+                                <i class="bi bi-mortarboard-fill me-1"></i>Student
+                            </label>
+
+                            <input type="radio" class="btn-check" name="role" id="regRoleFaculty" value="Instructor"
+                                   checked="@isFacultyDefault" onchange="toggleRegisterFields()">
+                            <label class="btn btn-outline-primary btn-sm fw-bold py-2" for="regRoleFaculty">
+                                <i class="bi bi-person-video3 me-1"></i>Faculty
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold text-secondary small">Full Name *</label>
+                        <input type="text" name="fullName" id="regFullName" class="form-control"
+                               placeholder="Enter your full name" autocomplete="off"
+                               readonly onfocus="this.removeAttribute('readonly');" required />
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold text-secondary small">College Email Address *</label>
+                        <input type="email" name="email" id="regEmail" class="form-control"
+                               placeholder="e.g., 2k23ece001@kiot.ac.in" autocomplete="new-email"
+                               readonly onfocus="this.removeAttribute('readonly');" required />
+                    </div>
+
+                    <div class="mb-3" id="deptGroup">
+                        <label class="form-label fw-semibold text-secondary small">Select Department *</label>
+                        <select name="department" id="regDepartment" class="form-select" required>
+                            <option value="">-- Choose Department --</option>
+                            <option value="ECE">ECE</option>
+                            <option value="CSE">CSE</option>
+                            <option value="CIVIL">CIVIL</option>
+                            <option value="MECHANICAL">MECHANICAL</option>
+                            <option value="AI&DS">AI&amp;DS</option>
+                            <option value="CSBS">CSBS</option>
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold text-secondary small" id="regPwdLabel">
+                            @(isFacultyDefault ? "College-Provided Initial Password *" : "Create Password *")
+                        </label>
+                        <input type="password" name="password" id="regPassword" class="form-control"
+                               placeholder="@(isFacultyDefault ? "Enter college-provided initial password" : "Create your own password")"
+                               autocomplete="new-password"
+                               readonly onfocus="this.removeAttribute('readonly');" required />
+                        <div id="facultyPwdHint" class="form-text text-primary fw-semibold @(isFacultyDefault ? "" : "d-none")">
+                            <i class="bi bi-shield-check me-1"></i>Faculty accounts must register with the college-provided initial password. You can change it after signing in.
+                        </div>
+                    </div>
+
+                    <div class="mb-3 @(isFacultyDefault ? "d-none" : "")" id="studentConfirmPwdGroup">
+                        <label class="form-label fw-semibold text-secondary small">Confirm Password *</label>
+                        <input type="password" name="confirmPassword" id="regConfirmPassword" class="form-control"
+                               placeholder="Re-enter your password" autocomplete="new-password"
+                               readonly onfocus="this.removeAttribute('readonly');" />
+                    </div>
+
+                    <button type="submit" class="btn btn-primary w-100 fw-bold py-2 mt-2">
+                        <i class="bi bi-person-plus-fill me-1"></i>Create Account
+                    </button>
+                </form>
+
+                <div class="text-center mt-4 pt-3 border-top">
+                    <span class="text-muted small">Already registered? </span>
+                    <a asp-controller="Account" asp-action="Login" class="small fw-bold text-decoration-none">Sign In</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        function clearAutofilledFields() {
+            ["regFullName", "regEmail", "regPassword", "regConfirmPassword"].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.value = "";
+            });
+        }
+
+        window.addEventListener("load", function () {
+            clearAutofilledFields();
+            setTimeout(clearAutofilledFields, 150);
+        });
+
+        function toggleRegisterFields() {
+            const isFaculty = document.getElementById("regRoleFaculty").checked;
+            const confirmGroup = document.getElementById("studentConfirmPwdGroup");
+            const facultyHint = document.getElementById("facultyPwdHint");
+            const pwdLabel = document.getElementById("regPwdLabel");
+            const pwdInput = document.getElementById("regPassword");
+
+            clearAutofilledFields();
+
+            if (isFaculty) {
+                confirmGroup.classList.add("d-none");
+                facultyHint.classList.remove("d-none");
+                pwdLabel.textContent = "College-Provided Initial Password *";
+                pwdInput.placeholder = "Enter college-provided initial password";
+            } else {
+                confirmGroup.classList.remove("d-none");
+                facultyHint.classList.add("d-none");
+                pwdLabel.textContent = "Create Password *";
+                pwdInput.placeholder = "Create your own password";
+            }
+        }
+    </script>
+}

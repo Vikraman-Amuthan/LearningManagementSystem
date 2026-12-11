@@ -1,0 +1,982 @@
+﻿@model LearningManagementSystem.Models.Course
+@{
+    ViewData["Title"] = Model.Title;
+    var enrollment = ViewBag.Enrollment as LearningManagementSystem.Models.Enrollment;
+    var completedIds = ViewBag.CompletedLessonIds as List<int> ?? new List<int>();
+    var studentDepartments = ViewBag.StudentDepartments as Dictionary<string, string> ?? new Dictionary<string, string>();
+    var allStudentsDirectory = ViewBag.AllStudentsDirectory as List<(string Id, string FullName, string Email, string Department)>
+                               ?? new List<(string Id, string FullName, string Email, string Department)>();
+    bool isAuthenticated = User.Identity != null && User.Identity.IsAuthenticated;
+    bool isFacultyOrAdmin = User.IsInRole("Instructor") || User.IsInRole("Admin");
+    string reportTableName = ViewBag.ReportTableName as string ?? $"CourseReport_{Model.Id}";
+    string enrollMessage = ViewBag.EnrollMessage as string ?? "";
+    var enrolledStudentsList = Model.Enrollments
+        .Where(e => e.Student != null)
+        .OrderBy(e => e.Student!.Email)
+        .ToList();
+    var enrolledStudentIdsSet = enrolledStudentsList.Select(e => e.StudentId).ToHashSet();
+    var distinctEnrolledDepts = enrolledStudentsList
+        .Select(e => studentDepartments.TryGetValue(e.StudentId, out var d) ? d : "General")
+        .Distinct()
+        .OrderBy(d => d)
+        .ToList();
+    string[] departmentTabs = new[] { "ECE", "CSE", "CIVIL", "MECHANICAL", "AI&DS", "CSBS" };
+}
+<style>
+    .moodle-unit-card {
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 12px;
+        margin-bottom: 1rem;
+        overflow: hidden;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.03);
+    }
+    .moodle-unit-header {
+        background: #ffffff;
+        padding: 1rem 1.25rem;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        user-select: none;
+        transition: background 0.15s ease;
+    }
+        .moodle-unit-header:hover {
+            background: #f8fafc;
+        }
+    .unit-chevron-circle {
+        width: 28px;
+        height: 28px;
+        border-radius: 50%;
+        background: #eef2ff;
+        color: #1d4ed8;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.85rem;
+        transition: transform 0.2s ease;
+    }
+    .moodle-unit-header.collapsed .unit-chevron-circle {
+        transform: rotate(-90deg);
+    }
+    .moodle-activity-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        padding: 0.85rem 1.25rem 0.85rem 3.25rem;
+        border-top: 1px solid #f1f5f9;
+        background: #ffffff;
+    }
+    .moodle-activity-link {
+        color: #1d4ed8;
+        text-decoration: none;
+        font-weight: 500;
+        font-size: 0.95rem;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.65rem;
+    }
+        .moodle-activity-link:hover {
+            text-decoration: underline;
+            color: #1e40af;
+        }
+    .activity-icon-box {
+        width: 30px;
+        height: 30px;
+        border-radius: 6px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1rem;
+    }
+    .btn-mark-done {
+        border: 1px solid #cbd5e1;
+        background: #ffffff;
+        color: #334155;
+        font-size: 0.8rem;
+        font-weight: 600;
+        padding: 0.32rem 0.75rem;
+        border-radius: 6px;
+        white-space: nowrap;
+        transition: all 0.15s ease;
+    }
+        .btn-mark-done:hover {
+            background: #f1f5f9;
+            border-color: #94a3b8;
+        }
+        .btn-mark-done.is-done {
+            background: #16a34a;
+            border-color: #16a34a;
+            color: #ffffff;
+        }
+    .rich-notes-editor {
+        min-height: 170px;
+        max-height: 360px;
+        overflow-y: auto;
+        background: #ffffff;
+        border: 1px solid #ced4da;
+        border-radius: 0 0 0.375rem 0.375rem;
+        padding: 0.65rem 0.75rem;
+        font-size: 0.92rem;
+        line-height: 1.5;
+    }
+        .rich-notes-editor:focus {
+            outline: none;
+            border-color: #86b7fe;
+            box-shadow: 0 0 0 0.25rem rgba(13, 110, 253, 0.15);
+        }
+        .rich-notes-editor:empty:before {
+            content: attr(data-placeholder);
+            color: #6c757d;
+            pointer-events: none;
+        }
+        .rich-notes-editor img {
+            max-width: 100%;
+            height: auto;
+            border-radius: 8px;
+            margin: 8px 0;
+            border: 1px solid #dee2e6;
+            display: block;
+        }
+</style>
+@if (!string.IsNullOrEmpty(enrollMessage))
+{
+    <div class="alert @(enrollMessage.StartsWith("Error") ? "alert-danger" : "alert-success") alert-dismissible fade show shadow-sm mb-3" role="alert">
+        <i class="bi @(enrollMessage.StartsWith("Error") ? "bi-exclamation-triangle-fill" : "bi-check-circle-fill") me-2"></i>@enrollMessage
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+}
+<div class="pleasant-card p-4 mb-4">
+    <div class="row align-items-center">
+        <div class="col-md-4">
+            <img src="@Model.ThumbnailUrl" onerror="this.onerror=null;this.src='/images/college_bg.png';" class="img-fluid rounded-3 shadow-sm" alt="@Model.Title" />
+        </div>
+        <div class="col-md-8">
+            <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
+                <div>
+                    <span class="badge bg-primary mb-2 px-3 py-2">@Model.Category</span>
+                    @if (Model.IsCourseCompleted)
+                    {
+                        <span class="badge bg-success mb-2 px-3 py-2 ms-1">Course Completed &bull; Certificates Ready</span>
+                    }
+                    else
+                    {
+                        <span class="badge bg-secondary mb-2 px-3 py-2 ms-1">Course In Progress</span>
+                    }
+                    <h1 class="fw-bolder text-dark mb-0" style="font-size: 1.75rem;">@Model.Title</h1>
+                </div>
+                @if (isFacultyOrAdmin)
+                {
+                    <div class="d-flex flex-wrap gap-2">
+                        <form asp-action="SetCourseCompleted" method="post" class="d-inline">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="courseId" value="@Model.Id" />
+                            @if (!Model.IsCourseCompleted)
+                            {
+                                <button type="submit" name="isCompleted" value="true" class="btn btn-success btn-sm fw-bold">
+                                    <i class="bi bi-patch-check-fill me-1"></i>Complete Course
+                                </button>
+                            }
+                            else
+                            {
+                                <button type="submit" name="isCompleted" value="false" class="btn btn-outline-warning btn-sm fw-bold">
+                                    <i class="bi bi-lock-fill me-1"></i>Reopen Course (Lock Certificates)
+                                </button>
+                            }
+                        </form>
+                        @if (Model.IsCourseCompleted)
+                        {
+                            <a asp-action="DownloadCourseReport" asp-route-courseId="@Model.Id" asp-route-format="csv" class="btn btn-success btn-sm fw-bold">
+                                <i class="bi bi-file-earmark-spreadsheet me-1"></i>Download CSV
+                            </a>
+                            <a asp-action="DownloadCourseReport" asp-route-courseId="@Model.Id" asp-route-format="pdf" class="btn btn-danger btn-sm fw-bold">
+                                <i class="bi bi-file-earmark-pdf me-1"></i>Download PDF
+                            </a>
+                        }
+                        <form asp-action="DeleteCourse" method="post" onsubmit="return confirm('Delete this entire course, its modules, and its SQL report table?');">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="courseId" value="@Model.Id" />
+                            <button type="submit" class="btn btn-outline-danger btn-sm fw-bold">
+                                <i class="bi bi-trash3-fill me-1"></i>Delete Course
+                            </button>
+                        </form>
+                    </div>
+                }
+            </div>
+            <p class="text-muted mt-2">@Model.Description</p>
+            <p class="small text-secondary mb-1">
+                Faculty In-Charge: <strong>@(Model.Instructor?.FullName ?? "KIOT Faculty")</strong> &bull;
+                Enrolled Students: <strong>@enrolledStudentsList.Count</strong>
+            </p>
+            @if (isFacultyOrAdmin)
+            {
+                <p class="small text-muted mb-3">
+                    <i class="bi bi-database-check text-success me-1"></i>Dedicated SQL Report Table: <code>dbo.@reportTableName</code>
+                    @if (!Model.IsCourseCompleted)
+                    {
+                        <span class="ms-2 text-warning fw-semibold">&bull; Click <strong>Complete Course</strong> above to unlock certificates and enable CSV/PDF report downloads.</span>
+                    }
+                </p>
+            }
+            @if (isAuthenticated && enrollment != null)
+            {
+                <a asp-action="Learn" asp-route-id="@Model.Id" class="btn btn-primary btn-lg fw-bold px-4">
+                    <i class="bi bi-play-circle-fill me-2"></i>@(Model.IsCourseCompleted && enrollment.IsCompleted ? "Review Course & Certificate" : "Continue Learning")
+                </a>
+            }
+        </div>
+    </div>
+</div>
+@if (!isAuthenticated)
+{
+    <div class="pleasant-card p-5 text-center mb-5">
+        <i class="bi bi-lock-fill fs-1 text-primary mb-2 d-block"></i>
+        <h4 class="fw-bold text-dark">Course Content Protected</h4>
+        <p class="text-muted mb-4">Please sign in with your KIOT Student or Faculty account to view course modules, notes, videos, and assessments.</p>
+        <a asp-controller="Account" asp-action="Login" class="btn btn-primary fw-bold px-4 me-2">Sign In</a>
+        <a asp-controller="Account" asp-action="Register" class="btn btn-outline-primary fw-bold px-4">Register</a>
+    </div>
+}
+else
+{
+    <div class="row g-4 mb-5">
+        <div class="@(isFacultyOrAdmin ? "col-lg-7" : "col-12")">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h4 class="fw-bold text-dark mb-0">Course Units &amp; Modules (@Model.Lessons.Count)</h4>
+                <button type="button" id="btnToggleAllUnits" class="btn btn-link btn-sm text-decoration-none fw-semibold">Collapse all</button>
+            </div>
+            @if (!Model.Lessons.Any())
+            {
+                <div class="pleasant-card p-4 mb-4">
+                    <p class="text-muted mb-0">No modules uploaded yet. Faculty can add videos, PDFs, notes, or multi-question assessments using the panel on the right.</p>
+                </div>
+            }
+            else
+            {
+                @foreach (var lesson in Model.Lessons)
+                {
+                    bool isDone = completedIds.Contains(lesson.Id);
+                    bool hasFile = !string.IsNullOrEmpty(lesson.FileUrl);
+                    bool isPdf = hasFile && (lesson.FileType == "Document" || lesson.FileUrl!.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase));
+                    bool hasNotes = !string.IsNullOrWhiteSpace(lesson.ContentDescription);
+                    string collapseId = $"unitCollapse_{lesson.Id}";
+                    string displayHeading = lesson.Title;
+                    <div class="moodle-unit-card">
+                        <div class="moodle-unit-header" data-bs-toggle="collapse" data-bs-target="#@collapseId" aria-expanded="true">
+                            <div class="d-flex align-items-center gap-3">
+                                <span class="unit-chevron-circle">
+                                    <i class="bi bi-chevron-down"></i>
+                                </span>
+                                <h5 class="fw-bold text-dark mb-0" style="font-size: 1.05rem;">
+                                    @displayHeading
+                                </h5>
+                            </div>
+                            @if (isFacultyOrAdmin)
+                            {
+                                <div class="d-flex align-items-center gap-2" onclick="event.stopPropagation();">
+                                    <form asp-action="DeleteLesson" method="post" class="d-inline" onsubmit="return confirm('Delete this module?');">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="lessonId" value="@lesson.Id" />
+                                        <input type="hidden" name="courseId" value="@Model.Id" />
+                                        <button type="submit" class="btn btn-outline-danger btn-sm" title="Delete Module">
+                                            <i class="bi bi-trash"></i>
+                                        </button>
+                                    </form>
+                                </div>
+                            }
+                        </div>
+                        <div id="@collapseId" class="collapse show unit-collapse-body">
+                            @if (hasFile)
+                            {
+                                <div class="moodle-activity-row">
+                                    <a asp-action="Learn" asp-route-id="@Model.Id" asp-route-lessonId="@lesson.Id" class="moodle-activity-link">
+                                        <span class="activity-icon-box @(isPdf ? "bg-danger-subtle text-danger" : "bg-primary-subtle text-primary")">
+                                            <i class="bi @(isPdf ? "bi-file-earmark-pdf-fill" : "bi-play-btn-fill")"></i>
+                                        </span>
+                                        <span>@lesson.Title (@(isPdf ? "Document / PDF" : "Video"))</span>
+                                    </a>
+                                    @if (!lesson.HasAssessment)
+                                    {
+                                        <button type="button"
+                                                class="btn-mark-done @(isDone ? "is-done" : "") btn-quick-done"
+                                                data-lesson-id="@lesson.Id"
+                                                data-course-id="@Model.Id">
+                                            @(isDone ? "✓ Done" : "Mark as done")
+                                        </button>
+                                    }
+                                </div>
+                            }
+                            @if (hasNotes)
+                            {
+                                <div class="moodle-activity-row">
+                                    <a asp-action="Learn" asp-route-id="@Model.Id" asp-route-lessonId="@lesson.Id" class="moodle-activity-link">
+                                        <span class="activity-icon-box bg-info-subtle text-info">
+                                            <i class="bi bi-file-text-fill"></i>
+                                        </span>
+                                        <span>Notes (@lesson.Title)</span>
+                                    </a>
+                                    @if (!hasFile && !lesson.HasAssessment)
+                                    {
+                                        <button type="button"
+                                                class="btn-mark-done @(isDone ? "is-done" : "") btn-quick-done"
+                                                data-lesson-id="@lesson.Id"
+                                                data-course-id="@Model.Id">
+                                            @(isDone ? "✓ Done" : "Mark as done")
+                                        </button>
+                                    }
+                                </div>
+                            }
+                            @if (lesson.HasAssessment)
+                            {
+                                <div class="moodle-activity-row">
+                                    <a asp-action="TakeQuiz" asp-route-courseId="@Model.Id" asp-route-lessonId="@lesson.Id" class="moodle-activity-link">
+                                        <span class="activity-icon-box bg-warning-subtle text-warning">
+                                            <i class="bi bi-patch-question-fill"></i>
+                                        </span>
+                                        <span>@lesson.Title (@lesson.Questions.Count Questions &bull; @lesson.MaxMarks Marks)</span>
+                                    </a>
+                                    <a asp-action="TakeQuiz" asp-route-courseId="@Model.Id" asp-route-lessonId="@lesson.Id"
+                                       class="btn-mark-done text-decoration-none @(isDone ? "is-done" : "")">
+                                        @(isDone ? "✓ Completed" : "Attempt Quiz")
+                                    </a>
+                                </div>
+                            }
+                            @if (!hasFile && !hasNotes && !lesson.HasAssessment)
+                            {
+                                <div class="moodle-activity-row">
+                                    <a asp-action="Learn" asp-route-id="@Model.Id" asp-route-lessonId="@lesson.Id" class="moodle-activity-link">
+                                        <span class="activity-icon-box bg-secondary-subtle text-secondary">
+                                            <i class="bi bi-journal-text"></i>
+                                        </span>
+                                        <span>@lesson.Title</span>
+                                    </a>
+                                    <button type="button"
+                                            class="btn-mark-done @(isDone ? "is-done" : "") btn-quick-done"
+                                            data-lesson-id="@lesson.Id"
+                                            data-course-id="@Model.Id">
+                                        @(isDone ? "✓ Done" : "Mark as done")
+                                    </button>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                }
+            }
+            @if (isFacultyOrAdmin)
+            {
+                <div class="pleasant-card p-4 mt-4">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                        <h5 class="fw-bold text-dark mb-0">
+                            <i class="bi bi-people-fill text-primary me-2"></i>Course Students (<span id="visibleStudentCount">@enrolledStudentsList.Count</span> / @enrolledStudentsList.Count)
+                        </h5>
+                        <div class="d-flex gap-2">
+                            <button type="button" class="btn btn-primary btn-sm fw-bold"
+                                    data-bs-toggle="modal" data-bs-target="#departmentStudentPickerModal">
+                                <i class="bi bi-person-plus-fill me-1"></i>Add Students
+                            </button>
+                            @if (enrolledStudentsList.Any())
+                            {
+                                <form asp-action="ClearAllStudentsFromCourse" method="post" class="m-0"
+                                      onsubmit="return confirm('Remove ALL students from this course?');">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="courseId" value="@Model.Id" />
+                                    <button type="submit" class="btn btn-outline-danger btn-sm fw-semibold">
+                                        <i class="bi bi-trash me-1"></i>Clear All
+                                    </button>
+                                </form>
+                            }
+                        </div>
+                    </div>
+                    <p class="text-muted small mb-3">
+                        Click <strong>Add Students</strong> to select students by department (ECE, CSE, CIVIL, MECHANICAL, AI&amp;DS, CSBS), or type college email IDs / roll prefixes below:
+                    </p>
+                    <form asp-action="AddStudentsByEmail" method="post" class="mb-3">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="courseId" value="@Model.Id" />
+                        <div class="input-group">
+                            <input type="text" name="studentIdentifiers" class="form-control"
+                                   placeholder="Type college email or prefix (e.g., 2k23ece, 2k23cse123, 2k23mech)" required />
+                            <button type="submit" class="btn btn-outline-primary fw-bold px-3">
+                                <i class="bi bi-plus-circle me-1"></i>Quick Add
+                            </button>
+                        </div>
+                    </form>
+                    @if (!enrolledStudentsList.Any())
+                    {
+                        <div class="text-center py-3 bg-light rounded-3 border">
+                            <span class="text-muted small">No students enrolled yet. Click <strong>Add Students</strong> above to select a department and add students.</span>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="row g-2 mb-2">
+                            <div class="col-md-5">
+                                <select id="filterStudentDept" class="form-select form-select-sm fw-semibold" onchange="filterCourseStudents()">
+                                    <option value="ALL">All Added Departments (@enrolledStudentsList.Count)</option>
+                                    @foreach (var dept in distinctEnrolledDepts)
+                                    {
+                                        int deptCount = enrolledStudentsList.Count(e => (studentDepartments.TryGetValue(e.StudentId, out var d) ? d : "General") == dept);
+                                        <option value="@dept">Department: @dept (@deptCount)</option>
+                                    }
+                                </select>
+                            </div>
+                            <div class="col-md-7">
+                                <input type="text" id="searchStudentBox" class="form-control form-control-sm"
+                                       placeholder="Filter by student name or roll email..." onkeyup="filterCourseStudents()" />
+                            </div>
+                        </div>
+                        <div class="table-responsive border rounded-3" style="max-height: 290px; overflow-y: auto;">
+                            <table class="table table-sm table-hover align-middle mb-0" id="courseStudentsTable">
+                                <thead class="table-light sticky-top">
+                                    <tr>
+                                        <th>Student Name</th>
+                                        <th>College Email</th>
+                                        <th>Department</th>
+                                        <th class="text-end">Action</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var enr in enrolledStudentsList)
+                                    {
+                                        string dept = studentDepartments.TryGetValue(enr.StudentId, out var d) ? d : "General";
+                                        <tr class="student-enr-row"
+                                            data-dept="@dept"
+                                            data-search="@($"{enr.Student!.FullName} {enr.Student!.Email}".ToLowerInvariant())">
+                                            <td class="fw-semibold small">@enr.Student!.FullName</td>
+                                            <td class="small text-muted">@enr.Student!.Email</td>
+                                            <td><span class="badge bg-primary-subtle text-primary">@dept</span></td>
+                                            <td class="text-end">
+                                                <form asp-action="RemoveStudentFromCourse" method="post" class="d-inline"
+                                                      onsubmit="return confirm('Remove this student from the course?');">
+                                                    @Html.AntiForgeryToken()
+                                                    <input type="hidden" name="courseId" value="@Model.Id" />
+                                                    <input type="hidden" name="studentId" value="@enr.StudentId" />
+                                                    <button type="submit" class="btn btn-outline-danger btn-sm py-0 px-2" title="Remove Student">
+                                                        <i class="bi bi-x-lg"></i>
+                                                    </button>
+                                                </form>
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                </div>
+                <div class="modal fade" id="departmentStudentPickerModal" tabindex="-1" aria-hidden="true">
+                    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+                        <div class="modal-content border-0 shadow-lg">
+                            <div class="modal-header bg-primary text-white">
+                                <div>
+                                    <h5 class="modal-title fw-bold mb-0">
+                                        <i class="bi bi-building-check me-2"></i>Add Students by Department
+                                    </h5>
+                                    <small class="opacity-75">Step 1: Click a department &bull; Step 2: Select students to add to @Model.Title</small>
+                                </div>
+                                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                            </div>
+                            <form asp-action="AddSelectedStudents" method="post">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="courseId" value="@Model.Id" />
+                                <div class="modal-body p-4">
+                                    <label class="form-label small fw-bold text-secondary mb-2">1. Select Department:</label>
+                                    <div class="d-flex flex-wrap gap-2 mb-3">
+                                        @for (int i = 0; i < departmentTabs.Length; i++)
+                                        {
+                                            string deptName = departmentTabs[i];
+                                            int countInDept = allStudentsDirectory.Count(s => s.Department == deptName);
+                                            <button type="button"
+                                                    class="btn btn-sm fw-bold dept-picker-btn @(i == 0 ? "btn-primary" : "btn-outline-primary")"
+                                                    data-dept="@deptName"
+                                                    onclick="selectPickerDepartment('@deptName', this)">
+                                                @deptName <span class="badge bg-white text-primary ms-1">@countInDept</span>
+                                            </button>
+                                        }
+                                    </div>
+                                    <div class="d-flex justify-content-between align-items-center mb-2">
+                                        <span class="small fw-bold text-dark" id="pickerDeptHeader">2. Showing Students in ECE:</span>
+                                        <div class="d-flex gap-2">
+                                            <input type="text" id="pickerSearchInput" class="form-control form-control-sm"
+                                                   style="width: 210px;" placeholder="Search name or email..." onkeyup="filterPickerRows()" />
+                                            <button type="button" class="btn btn-outline-secondary btn-sm" onclick="toggleSelectVisibleDeptStudents(true)">
+                                                Select All
+                                            </button>
+                                        </div>
+                                    </div>
+                                    <div class="table-responsive border rounded-3" style="max-height: 310px; overflow-y: auto;">
+                                        <table class="table table-sm table-hover align-middle mb-0">
+                                            <thead class="table-light sticky-top">
+                                                <tr>
+                                                    <th style="width: 40px;">Pick</th>
+                                                    <th>Student Name</th>
+                                                    <th>College Email</th>
+                                                    <th>Status</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody id="pickerStudentsTableBody">
+                                                @foreach (var st in allStudentsDirectory)
+                                                {
+                                                    bool alreadyIn = enrolledStudentIdsSet.Contains(st.Id);
+                                                    <tr class="picker-student-row"
+                                                        data-dept="@st.Department"
+                                                        data-search="@($"{st.FullName} {st.Email}".ToLowerInvariant())"
+                                                        style="@(st.Department == "ECE" ? "" : "display:none;")">
+                                                        <td>
+                                                            @if (alreadyIn)
+                                                            {
+                                                                <input type="checkbox" class="form-check-input" checked disabled />
+                                                            }
+                                                            else
+                                                            {
+                                                                <input type="checkbox" class="form-check-input picker-student-chk"
+                                                                       name="selectedStudentIds" value="@st.Id" />
+                                                            }
+                                                        </td>
+                                                        <td class="fw-semibold small">@st.FullName</td>
+                                                        <td class="small text-muted">@st.Email</td>
+                                                        <td>
+                                                            @if (alreadyIn)
+                                                            {
+                                                                <span class="badge bg-success-subtle text-success">Already Added</span>
+                                                            }
+                                                            else
+                                                            {
+                                                                <span class="badge bg-light text-secondary border">@st.Department</span>
+                                                            }
+                                                        </td>
+                                                    </tr>
+                                                }
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                                <div class="modal-footer bg-light">
+                                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                                    <button type="submit" class="btn btn-primary fw-bold px-4">
+                                        <i class="bi bi-person-plus-fill me-1"></i>Add Selected Students
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+        @if (isFacultyOrAdmin)
+        {
+            <div class="col-lg-5">
+                <div class="pleasant-card p-4">
+                    <h5 class="fw-bold text-primary mb-1"><i class="bi bi-cloud-arrow-up-fill me-2"></i>Faculty Upload: Content &amp; Assessment</h5>
+                    <p class="text-muted small mb-3">First choose what you want to add to this module:</p>
+                    <form id="addModuleForm" asp-action="AddLesson" method="post" enctype="multipart/form-data">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="courseId" value="@Model.Id" />
+                        <input type="hidden" id="chkAssessment" name="hasAssessment" value="false" />
+                        <div class="btn-group w-100 mb-3" role="group" aria-label="Faculty Module Mode">
+                            <input type="radio" class="btn-check" name="facultyModuleChoice" id="choiceNotesOnly" value="notes" checked onchange="applyFacultyChoice()">
+                            <label class="btn btn-outline-primary btn-sm fw-semibold py-2" for="choiceNotesOnly">
+                                <i class="bi bi-file-earmark-richtext d-block fs-6 mb-1"></i>Notes Only
+                            </label>
+                            <input type="radio" class="btn-check" name="facultyModuleChoice" id="choiceAssessmentOnly" value="assessment" onchange="applyFacultyChoice()">
+                            <label class="btn btn-outline-primary btn-sm fw-semibold py-2" for="choiceAssessmentOnly">
+                                <i class="bi bi-ui-checks-grid d-block fs-6 mb-1"></i>Assessment Only
+                            </label>
+                            <input type="radio" class="btn-check" name="facultyModuleChoice" id="choiceNotesAndAssessment" value="both" onchange="applyFacultyChoice()">
+                            <label class="btn btn-outline-primary btn-sm fw-semibold py-2" for="choiceNotesAndAssessment">
+                                <i class="bi bi-layers-fill d-block fs-6 mb-1"></i>Notes + Assessment
+                            </label>
+                        </div>
+                        <div class="row g-2 mb-3">
+                            <div class="col-sm-4">
+                                <label class="form-label small fw-bold text-secondary" for="txtUnitLabel">Unit / Label (Optional)</label>
+                                <input type="text" name="unitLabel" id="txtUnitLabel" class="form-control" placeholder="e.g., Unit 6 or Final" />
+                            </div>
+                            <div class="col-sm-8">
+                                <label class="form-label small fw-bold text-secondary" id="lblModuleTitle">Module / Assessment Title *</label>
+                                <input type="text" name="title" id="txtModuleTitle" class="form-control" placeholder="e.g., FINAL ASSESSMENT" required />
+                            </div>
+                        </div>
+                        <div id="notesOnlySection">
+                            <div class="mb-3">
+                                <label class="form-label small fw-bold text-secondary">Content Type</label>
+                                <select name="fileType" id="ddlFileType" class="form-select">
+                                    <option value="Video">Lecture Video (MP4)</option>
+                                    <option value="Document">Study Material (PDF)</option>
+                                    <option value="Assessment">Notes / Assessment Only</option>
+                                </select>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label small fw-bold text-secondary">Select File (.mp4 or .pdf - Optional)</label>
+                                <input type="file" name="mediaFile" id="inpMediaFile" class="form-control" accept=".mp4,.pdf,.webm" />
+                            </div>
+                            <div class="mb-3">
+                                <div class="d-flex justify-content-between align-items-center mb-1">
+                                    <label class="form-label small fw-bold text-secondary mb-0">Module Notes (Opens when student clicks Notes)</label>
+                                    <span id="noteImgStatus" class="small text-primary fw-semibold"></span>
+                                </div>
+                                <div class="bg-light border border-bottom-0 rounded-top px-2 py-1 d-flex align-items-center justify-content-between">
+                                    <button type="button" id="btnInsertNoteImage" class="btn btn-outline-secondary btn-sm py-0 px-2">
+                                        <i class="bi bi-image me-1"></i>Insert Image
+                                    </button>
+                                    <small class="text-muted">Tip: Press <strong>Ctrl + V</strong> to paste an image</small>
+                                    <input type="file" id="noteImagePicker" accept="image/*" class="d-none" />
+                                </div>
+                                <div id="notesEditor" class="rich-notes-editor" contenteditable="true"
+                                     data-placeholder="Type unit notes or paste diagrams here (Ctrl + V)..."></div>
+                                <input type="hidden" name="contentDescription" id="hiddenContentDescription" />
+                            </div>
+                        </div>
+                        <div id="assessmentLauncherBox" class="d-none">
+                            <div class="p-3 rounded-3 bg-primary-subtle border border-primary-subtle mb-3">
+                                <div class="d-flex justify-content-between align-items-center mb-1">
+                                    <span class="fw-bold text-primary small">
+                                        <i class="bi bi-arrows-fullscreen me-1"></i>Spacious Assessment Editor
+                                    </span>
+                                    <span class="badge bg-primary" id="lblQuestionCount">1 Question Ready</span>
+                                </div>
+                                <p class="small text-dark mb-2">
+                                    Create questions in a wide full-screen popup instead of this narrow sidebar.
+                                </p>
+                                <button type="button" class="btn btn-primary btn-sm w-100 fw-bold"
+                                        data-bs-toggle="modal" data-bs-target="#wideAssessmentModal">
+                                    <i class="bi bi-pencil-square me-1"></i>Open Wide Assessment Builder
+                                </button>
+                            </div>
+                        </div>
+                        <div id="completeCourseSwitchBox" class="form-check form-switch mb-3 p-3 bg-light rounded-3 border d-none">
+                            <input class="form-check-input" type="checkbox" name="isCourseCompleted" id="isCourseCompletedSwitch" value="true"
+                            @(Model.IsCourseCompleted ? "checked" : "") />
+                            <label class="form-check-label fw-bold text-dark" for="isCourseCompletedSwitch">
+                                Mark Course as Completed (Allow Certificate)
+                            </label>
+                            <div class="form-text small">
+                                Leave unchecked while adding modules over multiple days. Students will only receive the certificate after you mark the course as Completed.
+                            </div>
+                        </div>
+                        <button type="submit" class="btn btn-primary w-100 fw-bold py-2">
+                            <i class="bi bi-cloud-arrow-up-fill me-1"></i>Upload &amp; Add Module
+                        </button>
+                        <div class="modal fade" id="wideAssessmentModal" tabindex="-1" aria-hidden="true">
+                            <div class="modal-dialog modal-xl modal-dialog-scrollable">
+                                <div class="modal-content border-0 shadow-lg">
+                                    <div class="modal-header bg-primary text-white">
+                                        <div>
+                                            <h5 class="modal-title fw-bold mb-0">
+                                                <i class="bi bi-ui-checks-grid me-2"></i>Assessment Question Builder
+                                            </h5>
+                                            <small class="opacity-75">Wide workspace — enter questions, 4 options, correct answer, and marks</small>
+                                        </div>
+                                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                                    </div>
+                                    <div class="modal-body bg-light p-4">
+                                        <div id="questionsContainer">
+                                            <div class="question-block p-4 bg-white rounded-3 shadow-sm border mb-3">
+                                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                                    <span class="fw-bold text-primary question-label">Question 1</span>
+                                                </div>
+                                                <div class="mb-3">
+                                                    <label class="form-label small fw-bold text-secondary">Question Text</label>
+                                                    <textarea name="questionTexts" class="form-control" rows="2" placeholder="Enter question text clearly..."></textarea>
+                                                </div>
+                                                <div class="row g-3 mb-3">
+                                                    <div class="col-md-6">
+                                                        <label class="form-label small fw-bold text-secondary">Option A</label>
+                                                        <input type="text" name="optionAs" class="form-control" placeholder="Enter Option A" />
+                                                    </div>
+                                                    <div class="col-md-6">
+                                                        <label class="form-label small fw-bold text-secondary">Option B</label>
+                                                        <input type="text" name="optionBs" class="form-control" placeholder="Enter Option B" />
+                                                    </div>
+                                                    <div class="col-md-6">
+                                                        <label class="form-label small fw-bold text-secondary">Option C</label>
+                                                        <input type="text" name="optionCs" class="form-control" placeholder="Enter Option C" />
+                                                    </div>
+                                                    <div class="col-md-6">
+                                                        <label class="form-label small fw-bold text-secondary">Option D</label>
+                                                        <input type="text" name="optionDs" class="form-control" placeholder="Enter Option D" />
+                                                    </div>
+                                                </div>
+                                                <div class="row g-3">
+                                                    <div class="col-md-6">
+                                                        <label class="form-label small fw-bold text-secondary">Correct Option</label>
+                                                        <select name="correctOptions" class="form-select">
+                                                            <option value="A">Option A</option>
+                                                            <option value="B">Option B</option>
+                                                            <option value="C">Option C</option>
+                                                            <option value="D">Option D</option>
+                                                        </select>
+                                                    </div>
+                                                    <div class="col-md-6">
+                                                        <label class="form-label small fw-bold text-secondary">Marks</label>
+                                                        <input type="number" name="questionMarks" class="form-control" value="5" min="1" max="100" />
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <button type="button" id="btnAddQuestion" class="btn btn-outline-primary fw-bold px-4 py-2">
+                                            <i class="bi bi-plus-circle-fill me-1"></i>+ Add Another Question
+                                        </button>
+                                    </div>
+                                    <div class="modal-footer bg-white justify-content-between">
+                                        <span class="text-muted small">
+                                            Click <strong>Done &amp; Return</strong>, then click <strong>Upload &amp; Add Module</strong> in the sidebar.
+                                        </span>
+                                        <button type="button" class="btn btn-primary fw-bold px-4" data-bs-dismiss="modal">
+                                            <i class="bi bi-check2-circle me-1"></i>Done &amp; Return
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        }
+    </div>
+}
+@section Scripts {
+    <script>
+        let currentPickerDept = "ECE";
+        function selectPickerDepartment(dept, btn) {
+            currentPickerDept = dept;
+            document.querySelectorAll(".dept-picker-btn").forEach(b => {
+                b.classList.remove("btn-primary");
+                b.classList.add("btn-outline-primary");
+            });
+            btn.classList.remove("btn-outline-primary");
+            btn.classList.add("btn-primary");
+            document.getElementById("pickerDeptHeader").textContent = `2. Showing Students in ${dept}:`;
+            filterPickerRows();
+        }
+        function filterPickerRows() {
+            const term = (document.getElementById("pickerSearchInput").value || "").toLowerCase().trim();
+            document.querySelectorAll("#pickerStudentsTableBody .picker-student-row").forEach(row => {
+                const rowDept = row.getAttribute("data-dept");
+                const rowSearch = row.getAttribute("data-search");
+                const show = (rowDept === currentPickerDept) && (!term || rowSearch.includes(term));
+                row.style.display = show ? "" : "none";
+            });
+        }
+        function toggleSelectVisibleDeptStudents(checked) {
+            document.querySelectorAll("#pickerStudentsTableBody .picker-student-row").forEach(row => {
+                if (row.style.display !== "none") {
+                    const chk = row.querySelector(".picker-student-chk");
+                    if (chk) chk.checked = checked;
+                }
+            });
+        }
+        function filterCourseStudents() {
+            const dept = document.getElementById("filterStudentDept").value;
+            const term = document.getElementById("searchStudentBox").value.toLowerCase().trim();
+            const rows = document.querySelectorAll("#courseStudentsTable .student-enr-row");
+            let visible = 0;
+            rows.forEach(row => {
+                const rowDept = row.getAttribute("data-dept");
+                const rowSearch = row.getAttribute("data-search");
+                const matchDept = (dept === "ALL" || rowDept === dept);
+                const matchTerm = (!term || rowSearch.includes(term));
+                if (matchDept && matchTerm) {
+                    row.style.display = "";
+                    visible++;
+                } else {
+                    row.style.display = "none";
+                }
+            });
+            const countSpan = document.getElementById("visibleStudentCount");
+            if (countSpan) countSpan.textContent = visible;
+        }
+        var allExpanded = true;
+        $("#btnToggleAllUnits").click(function () {
+            if (allExpanded) {
+                $(".unit-collapse-body").collapse("hide");
+                $(".moodle-unit-header").addClass("collapsed");
+                $(this).text("Expand all");
+                allExpanded = false;
+            } else {
+                $(".unit-collapse-body").collapse("show");
+                $(".moodle-unit-header").removeClass("collapsed");
+                $(this).text("Collapse all");
+                allExpanded = true;
+            }
+        });
+        $(document).on("click", ".btn-quick-done", function () {
+            var btn = $(this);
+            if (btn.hasClass("is-done")) return;
+            $.post("/Subjects/MarkLessonComplete", {
+                lessonId: btn.data("lesson-id"),
+                courseId: btn.data("course-id")
+            }, function (res) {
+                if (res.success) {
+                    btn.addClass("is-done").text("✓ Done");
+                } else if (res.message) {
+                    alert(res.message);
+                }
+            });
+        });
+        function applyFacultyChoice() {
+            var choice = $("input[name='facultyModuleChoice']:checked").val();
+            if (choice === "notes") {
+                $("#lblModuleTitle").text("Module Title (Videos, PDF, or Notes) *");
+                $("#txtModuleTitle").attr("placeholder", "e.g., Introduction to Optical Fiber Communication");
+                $("#notesOnlySection").removeClass("d-none");
+                $("#assessmentLauncherBox").addClass("d-none");
+                $("#completeCourseSwitchBox").addClass("d-none");
+                $("#isCourseCompletedSwitch").prop("checked", false);
+                $("#chkAssessment").val("false");
+                if ($("#ddlFileType").val() === "Assessment") {
+                    $("#ddlFileType").val("Video");
+                }
+            } else if (choice === "assessment") {
+                $("#lblModuleTitle").text("Assessment / Quiz Title *");
+                $("#txtModuleTitle").attr("placeholder", "e.g., FINAL ASSESSMENT");
+                $("#notesOnlySection").addClass("d-none");
+                $("#assessmentLauncherBox").removeClass("d-none");
+                $("#completeCourseSwitchBox").removeClass("d-none");
+                $("#chkAssessment").val("true");
+                $("#ddlFileType").val("Assessment");
+                $("#inpMediaFile").val("");
+                $("#notesEditor").html("");
+                $("#hiddenContentDescription").val("");
+                updateQuestionCountLabel();
+                new bootstrap.Modal(document.getElementById("wideAssessmentModal")).show();
+            } else {
+                $("#lblModuleTitle").text("Module & Assessment Title *");
+                $("#txtModuleTitle").attr("placeholder", "e.g., FINAL ASSESSMENT");
+                $("#notesOnlySection").removeClass("d-none");
+                $("#assessmentLauncherBox").removeClass("d-none");
+                $("#completeCourseSwitchBox").removeClass("d-none");
+                $("#chkAssessment").val("true");
+                if ($("#ddlFileType").val() === "Assessment") {
+                    $("#ddlFileType").val("Video");
+                }
+                updateQuestionCountLabel();
+            }
+        }
+        function updateQuestionCountLabel() {
+            var count = $("#questionsContainer .question-block").length;
+            $("#lblQuestionCount").text(count + (count === 1 ? " Question Ready" : " Questions Ready"));
+        }
+        function uploadAndInsertNoteImage(file) {
+            if (!file) return;
+            var formData = new FormData();
+            formData.append("imageFile", file);
+            $("#noteImgStatus").text("Uploading image...");
+            $.ajax({
+                url: "/Subjects/UploadNoteImage",
+                type: "POST",
+                data: formData,
+                processData: false,
+                contentType: false,
+                success: function (res) {
+                    $("#noteImgStatus").text("");
+                    if (res.success && res.url) {
+                        var editor = document.getElementById("notesEditor");
+                        editor.focus();
+                        var imgHtml = '<img src="' + res.url + '" alt="Module Diagram" /><br>';
+                        document.execCommand("insertHTML", false, imgHtml);
+                    } else {
+                        alert(res.message || "Could not upload image.");
+                    }
+                },
+                error: function () {
+                    $("#noteImgStatus").text("");
+                    alert("Image upload failed. Please try again.");
+                }
+            });
+        }
+        $("#notesEditor").on("paste", function (e) {
+            var clipboardData = e.originalEvent.clipboardData;
+            if (!clipboardData || !clipboardData.items) return;
+            for (var i = 0; i < clipboardData.items.length; i++) {
+                var item = clipboardData.items[i];
+                if (item.type.indexOf("image") !== -1) {
+                    e.preventDefault();
+                    var blob = item.getAsFile();
+                    uploadAndInsertNoteImage(blob);
+                    return;
+                }
+            }
+        });
+        $("#btnInsertNoteImage").click(function () {
+            $("#noteImagePicker").click();
+        });
+        $("#noteImagePicker").on("change", function () {
+            if (this.files && this.files[0]) {
+                uploadAndInsertNoteImage(this.files[0]);
+                this.value = "";
+            }
+        });
+        $("#addModuleForm").on("submit", function () {
+            var choice = $("input[name='facultyModuleChoice']:checked").val();
+            if (choice === "notes") {
+                $("#questionsContainer input[type='text'], #questionsContainer textarea").val("");
+            }
+            var editor = document.getElementById("notesEditor");
+            if (editor) {
+                $("#hiddenContentDescription").val(editor.innerHTML.trim());
+            }
+        });
+        function renumberQuestions() {
+            $("#questionsContainer .question-block").each(function (idx) {
+                $(this).find(".question-label").text("Question " + (idx + 1));
+            });
+            updateQuestionCountLabel();
+        }
+        $("#btnAddQuestion").click(function () {
+            var count = $("#questionsContainer .question-block").length + 1;
+            var html = `
+                <div class="question-block p-4 bg-white rounded-3 shadow-sm border mb-3">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="fw-bold text-primary question-label">Question ${count}</span>
+                        <button type="button" class="btn btn-sm btn-outline-danger btn-remove-q">
+                            <i class="bi bi-trash me-1"></i>Remove
+                        </button>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold text-secondary">Question Text</label>
+                        <textarea name="questionTexts" class="form-control" rows="2" placeholder="Enter question text clearly..."></textarea>
+                    </div>
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold text-secondary">Option A</label>
+                            <input type="text" name="optionAs" class="form-control" placeholder="Enter Option A" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold text-secondary">Option B</label>
+                            <input type="text" name="optionBs" class="form-control" placeholder="Enter Option B" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold text-secondary">Option C</label>
+                            <input type="text" name="optionCs" class="form-control" placeholder="Enter Option C" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold text-secondary">Option D</label>
+                            <input type="text" name="optionDs" class="form-control" placeholder="Enter Option D" />
+                        </div>
+                    </div>
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold text-secondary">Correct Option</label>
+                            <select name="correctOptions" class="form-select">
+                                <option value="A">Option A</option>
+                                <option value="B">Option B</option>
+                                <option value="C">Option C</option>
+                                <option value="D">Option D</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold text-secondary">Marks</label>
+                            <input type="number" name="questionMarks" class="form-control" value="5" min="1" max="100" />
+                        </div>
+                    </div>
+                </div>`;
+            $("#questionsContainer").append(html);
+            updateQuestionCountLabel();
+        });
+        $(document).on("click", ".btn-remove-q", function () {
+            $(this).closest(".question-block").remove();
+            renumberQuestions();
+        });
+    </script>
+}

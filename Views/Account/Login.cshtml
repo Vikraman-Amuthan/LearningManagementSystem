@@ -1,0 +1,120 @@
+﻿@{
+    ViewData["Title"] = "Login";
+}
+
+<style>
+    .auth-card {
+        background: #ffffff;
+        border: 1px solid rgba(0, 0, 0, 0.05);
+        border-radius: 20px;
+        box-shadow: 0 10px 40px rgba(0, 0, 0, 0.04);
+        overflow: hidden;
+    }
+    .brand-section {
+        background: linear-gradient(135deg, #fbfcfe 0%, #f0f4f9 100%);
+        padding: 2.5rem 2rem 1.5rem;
+        text-align: center;
+        border-bottom: 1px solid rgba(0, 0, 0, 0.03);
+    }
+    .brand-section img {
+        height: 110px;
+        width: auto;
+        margin-bottom: 1rem;
+        filter: drop-shadow(0 4px 10px rgba(13, 71, 161, 0.08));
+    }
+    .form-control {
+        border-radius: 8px;
+        padding: 0.65rem 1rem;
+        border: 1px solid rgba(0, 0, 0, 0.12);
+        background-color: #fafbfc;
+    }
+    .form-control:focus {
+        border-color: var(--kiot-blue);
+        background-color: #ffffff;
+        box-shadow: 0 0 0 4px rgba(13, 71, 161, 0.08);
+    }
+</style>
+
+<div class="row justify-content-center mt-4 mb-5">
+    <div class="col-md-5">
+        <div class="auth-card">
+            <div class="brand-section">
+                <img src="/images/kiot_logo.png" alt="KIOT College Logo" />
+                <h4 class="fw-bold mb-1" style="color: var(--kiot-blue);">KIOT LMS Login</h4>
+                <p class="text-muted small mb-0">Sign in with your registered KIOT Email ID and Password</p>
+            </div>
+
+            <div class="p-4">
+                @if (TempData["SuccessMessage"] != null)
+                {
+                    <div class="alert alert-success small py-2 mb-3">
+                        <i class="bi bi-check-circle-fill me-1"></i>@TempData["SuccessMessage"]
+                    </div>
+                }
+
+                @if (ViewBag.Error != null)
+                {
+                    <div class="alert alert-danger small py-2 mb-3">
+                        <i class="bi bi-exclamation-triangle-fill me-1"></i>@ViewBag.Error
+                    </div>
+                }
+
+                <!-- Login Role Toggle (Updates password placeholder cleanly without asking Department again) -->
+                <div class="btn-group w-100 mb-3" role="group" aria-label="Login Account Type">
+                    <input type="radio" class="btn-check" name="loginUserType" id="loginStudentType" value="Student" checked onchange="toggleLoginPlaceholder()">
+                    <label class="btn btn-outline-primary btn-sm fw-bold py-2" for="loginStudentType">
+                        <i class="bi bi-mortarboard-fill me-1"></i>Student Login
+                    </label>
+
+                    <input type="radio" class="btn-check" name="loginUserType" id="loginFacultyType" value="Faculty" onchange="toggleLoginPlaceholder()">
+                    <label class="btn btn-outline-primary btn-sm fw-bold py-2" for="loginFacultyType">
+                        <i class="bi bi-person-video3 me-1"></i>Faculty Login
+                    </label>
+                </div>
+
+                <form asp-controller="Account" asp-action="Login" method="post" autocomplete="off">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="returnUrl" value="@ViewData["ReturnUrl"]" />
+
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold text-secondary small">Registered College Email Address *</label>
+                        <input type="email" name="email" id="loginEmail" class="form-control"
+                               placeholder="Enter your college email ID" autocomplete="off"
+                               readonly onfocus="this.removeAttribute('readonly');" required />
+                    </div>
+
+                    <div class="mb-3">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <label class="form-label fw-semibold text-secondary small mb-1">Password *</label>
+                            <a asp-controller="Account" asp-action="ForgotPassword" class="small text-decoration-none">Forgot Password?</a>
+                        </div>
+                        <input type="password" name="password" id="loginPassword" class="form-control"
+                               placeholder="Enter your password" autocomplete="new-password"
+                               readonly onfocus="this.removeAttribute('readonly');" required />
+                    </div>
+
+                    <button type="submit" class="btn btn-primary w-100 fw-bold py-2 mt-2">
+                        <i class="bi bi-box-arrow-in-right me-1"></i>Sign In
+                    </button>
+                </form>
+
+                <div class="text-center mt-4 pt-3 border-top">
+                    <span class="text-muted small">New to KIOT LMS? </span>
+                    <a asp-controller="Account" asp-action="Register" class="small fw-bold text-decoration-none">Create an Account</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        function toggleLoginPlaceholder() {
+            const isStudent = document.getElementById("loginStudentType").checked;
+            const passInput = document.getElementById("loginPassword");
+            passInput.placeholder = isStudent
+                ? "Enter your password"
+                : "Enter the college-provided password for login";
+        }
+    </script>
+}

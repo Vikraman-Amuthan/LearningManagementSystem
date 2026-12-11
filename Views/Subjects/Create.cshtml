@@ -1,0 +1,73 @@
+﻿@model LearningManagementSystem.Models.Course
+@{
+    ViewData["Title"] = "Create Course";
+}
+
+<div class="row justify-content-center my-4">
+    <div class="col-md-7">
+        <div class="pleasant-card bg-white p-4 p-md-5 rounded-4 shadow-sm border">
+            <h3 class="fw-bold text-primary mb-1">
+                <i class="bi bi-journal-plus me-2"></i>Create New Course
+            </h3>
+            <p class="text-muted small mb-4">
+                Select the target department to automatically load that department's students, or choose <strong>Open Elective</strong> to pick students from multiple departments.
+            </p>
+
+            <form asp-action="Create" method="post" enctype="multipart/form-data">
+                @Html.AntiForgeryToken()
+
+                <div class="mb-3">
+                    <label class="form-label fw-semibold text-secondary small">Course Title *</label>
+                    <input asp-for="Title" class="form-control" placeholder="e.g., Data Structures & Algorithms" required />
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label fw-semibold text-secondary small">Department / Course Type *</label>
+                    <select asp-for="Category" id="createCourseDept" class="form-select" onchange="updateDeptHint()">
+                        <option value="ECE">ECE (Electronics &amp; Communication Engineering)</option>
+                        <option value="CSE">CSE (Computer Science &amp; Engineering)</option>
+                        <option value="CIVIL">CIVIL (Civil Engineering)</option>
+                        <option value="MECHANICAL">MECHANICAL (Mechanical Engineering)</option>
+                        <option value="AI&DS">AI&amp;DS (Artificial Intelligence &amp; Data Science)</option>
+                        <option value="CSBS">CSBS (Computer Science &amp; Business Systems)</option>
+                        <option value="Open Elective">Open Elective (Multi-Department — Add Manually)</option>
+                    </select>
+                    <div id="deptAutoEnrollHint" class="form-text text-primary fw-semibold mt-1">
+                        <i class="bi bi-info-circle me-1"></i>All registered <strong>ECE</strong> students will be added automatically when published.
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label fw-semibold text-secondary small">Cover Image URL (Optional)</label>
+                    <input asp-for="ThumbnailUrl" class="form-control" placeholder="Leave blank for default KIOT campus cover" />
+                </div>
+
+                <div class="mb-4">
+                    <label class="form-label fw-semibold text-secondary small">Course Description *</label>
+                    <textarea asp-for="Description" class="form-control" rows="4" placeholder="Enter syllabus overview and learning objectives..." required></textarea>
+                </div>
+
+                <div class="d-flex gap-2">
+                    <button type="submit" class="btn btn-primary fw-bold px-4">
+                        <i class="bi bi-check2-circle me-1"></i>Publish Course
+                    </button>
+                    <a asp-action="Index" class="btn btn-outline-secondary px-4">Cancel</a>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        function updateDeptHint() {
+            const dept = document.getElementById("createCourseDept").value;
+            const hint = document.getElementById("deptAutoEnrollHint");
+            if (dept === "Open Elective") {
+                hint.innerHTML = '<i class="bi bi-people-fill me-1"></i>Starts empty — click <strong>Add Students</strong> on the next screen to select students from multiple departments.';
+            } else {
+                hint.innerHTML = `<i class="bi bi-info-circle me-1"></i>All registered <strong>${dept}</strong> students will be added automatically when published.`;
+            }
+        }
+    </script>
+}

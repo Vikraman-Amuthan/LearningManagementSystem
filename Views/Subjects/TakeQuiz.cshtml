@@ -1,0 +1,373 @@
+﻿@model LearningManagementSystem.Models.Course
+@{
+    Layout = null;
+    var lesson = ViewBag.ActiveLesson as LearningManagementSystem.Models.Lesson;
+    var questions = lesson?.Questions?.OrderBy(q => q.Id).ToList() ?? new List<LearningManagementSystem.Models.AssessmentQuestion>();
+    int? existingScore = ViewBag.ExistingScore as int?;
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@lesson?.Title - KIOT Assessment</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" />
+    <style>
+        body {
+            background: #f5f7fb;
+            color: #1e293b;
+            margin: 0;
+            font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+        .quiz-topbar {
+            background: #ffffff;
+            border-bottom: 1px solid #e2e8f0;
+            padding: 0.65rem 1.25rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+            position: sticky;
+            top: 0;
+            z-index: 20;
+        }
+        .college-brand-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.55rem;
+            font-weight: 700;
+            color: #0f172a;
+        }
+        .college-brand-badge img {
+            width: 34px;
+            height: 34px;
+            object-fit: cover;
+            border-radius: 50%;
+            border: 1px solid #cbd5e1;
+        }
+        .assessment-pill {
+            background: #eef2ff;
+            color: #1d4ed8;
+            font-weight: 600;
+            font-size: 0.82rem;
+            padding: 0.25rem 0.7rem;
+            border-radius: 999px;
+        }
+        .quiz-subbar {
+            background: #ffffff;
+            border-bottom: 1px solid #e2e8f0;
+            padding: 0.5rem 1.25rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 0.85rem;
+            color: #475569;
+        }
+        .quiz-main {
+            flex: 1;
+            display: grid;
+            grid-template-columns: 1.1fr 1.3fr 310px;
+            gap: 0;
+            background: #ffffff;
+        }
+        .quiz-question-col {
+            padding: 1.5rem;
+            border-right: 1px solid #e2e8f0;
+        }
+        .quiz-options-col {
+            padding: 1.5rem;
+            border-right: 1px solid #e2e8f0;
+        }
+        .quiz-palette-col {
+            padding: 1.25rem;
+            background: #f8fafc;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+        .option-card {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            padding: 0.85rem 1rem;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            margin-bottom: 0.75rem;
+            cursor: pointer;
+            background: #ffffff;
+            transition: all 0.15s ease;
+        }
+            .option-card:hover {
+                border-color: #2563eb;
+                background: #f8faff;
+            }
+            .option-card.selected {
+                border-color: #2563eb;
+                background: #eff6ff;
+                font-weight: 600;
+            }
+        .q-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 0.5rem;
+            margin: 0.75rem 0 1.25rem;
+        }
+        .q-num-btn {
+            height: 36px;
+            border: 1px solid #cbd5e1;
+            background: #ffffff;
+            color: #334155;
+            border-radius: 6px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            cursor: pointer;
+        }
+            .q-num-btn.answered {
+                background: #2563eb;
+                border-color: #2563eb;
+                color: #ffffff;
+            }
+            .q-num-btn.review {
+                background: #f59e0b;
+                border-color: #f59e0b;
+                color: #ffffff;
+            }
+            .q-num-btn.current {
+                outline: 2px solid #0f172a;
+                outline-offset: 1px;
+            }
+        .legend-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 3px;
+            display: inline-block;
+            margin-right: 0.45rem;
+        }
+        .quiz-footer {
+            background: #ffffff;
+            border-top: 1px solid #e2e8f0;
+            padding: 0.75rem 1.25rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.75rem;
+            position: sticky;
+            bottom: 0;
+            z-index: 20;
+        }
+        @@media (max-width: 992px) {
+            .quiz-main {
+                grid-template-columns: 1fr;
+            }
+            .quiz-question-col, .quiz-options-col {
+                border-right: none;
+                border-bottom: 1px solid #e2e8f0;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="quiz-topbar">
+        <div class="d-flex align-items-center gap-3 flex-wrap">
+            <div class="college-brand-badge">
+                <img src="/images/college_bg.png" alt="KIOT Logo" />
+                <span>KIOT</span>
+            </div>
+            <span class="text-muted small d-none d-md-inline">Knowledge Institute of Technology</span>
+            <span class="assessment-pill">@Model.Title &bull; @lesson?.Title</span>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+            <a asp-action="Details" asp-route-id="@Model.Id" class="btn btn-outline-secondary btn-sm">Back to Course</a>
+            <button type="button" id="btnFinishAssessment" class="btn btn-primary btn-sm fw-bold px-3">Finish Assessment</button>
+        </div>
+    </div>
+
+    <div class="quiz-subbar">
+        <div class="fw-semibold text-dark">@lesson?.Title</div>
+        <div><strong id="lblAnsweredCount">0</strong> / <strong>@questions.Count</strong> Questions Answered</div>
+        <div class="text-muted">Max Marks: <strong>@(lesson?.MaxMarks ?? 0)</strong></div>
+    </div>
+
+    @if (!questions.Any())
+    {
+        <div class="p-5 text-center">
+            <h5>No questions configured for this assessment.</h5>
+            <a asp-action="Details" asp-route-id="@Model.Id" class="btn btn-primary mt-2">Return to Course</a>
+        </div>
+    }
+    else
+    {
+        <div class="quiz-main">
+            <div class="quiz-question-col">
+                <div class="text-muted fw-semibold small mb-2" id="lblQuestionTitle">Question 1</div>
+                <div class="fs-6 fw-medium text-dark" id="lblQuestionText"></div>
+                <div class="mt-3 small text-muted">Marks: <strong id="lblQuestionMarks">5</strong></div>
+            </div>
+
+            <div class="quiz-options-col">
+                <div class="text-muted small mb-3">Select one correct answer from the following</div>
+                <div id="optionsList"></div>
+            </div>
+
+            <div class="quiz-palette-col">
+                <div>
+                    <div class="fw-bold small text-dark mb-1">@lesson?.Title</div>
+                    <div class="q-grid" id="questionPalette"></div>
+                </div>
+                <div class="small text-secondary">
+                    <div class="mb-1"><span class="legend-dot border bg-white"></span>Unanswered</div>
+                    <div class="mb-1"><span class="legend-dot" style="background:#2563eb;"></span>Answered</div>
+                    <div class="mb-1"><span class="legend-dot" style="background:#f59e0b;"></span>Marked for review</div>
+                    <div><span class="legend-dot border border-dark bg-white"></span>Current Question</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="quiz-footer">
+            <a asp-action="Details" asp-route-id="@Model.Id" class="btn btn-outline-secondary btn-sm">Exit</a>
+            <div class="d-flex gap-2 flex-wrap">
+                <button type="button" id="btnMarkReview" class="btn btn-outline-warning btn-sm fw-semibold">
+                    <i class="bi bi-bookmark me-1"></i>Review
+                </button>
+                <button type="button" id="btnClearOption" class="btn btn-outline-secondary btn-sm">Clear</button>
+                <button type="button" id="btnPrevQ" class="btn btn-outline-primary btn-sm">Previous</button>
+                <button type="button" id="btnNextQ" class="btn btn-primary btn-sm px-3">Next</button>
+            </div>
+        </div>
+    }
+
+    <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+    <script>
+        (function () {
+            const questions = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(
+                questions.Select(q => new {
+                    id = q.Id,
+                    text = q.QuestionText,
+                    optionA = q.OptionA,
+                    optionB = q.OptionB,
+                    optionC = q.OptionC,
+                    optionD = q.OptionD,
+                    marks = q.Marks
+                })
+            ));
+
+            if (!questions.length) return;
+
+            let currentIndex = 0;
+            const selectedAnswers = {};
+            const reviewFlags = {};
+
+            function renderQuestion() {
+                const q = questions[currentIndex];
+                $("#lblQuestionTitle").text("Question " + (currentIndex + 1));
+                $("#lblQuestionText").text(q.text);
+                $("#lblQuestionMarks").text(q.marks);
+
+                const opts = [
+                    { key: "A", label: q.optionA },
+                    { key: "B", label: q.optionB },
+                    { key: "C", label: q.optionC },
+                    { key: "D", label: q.optionD }
+                ].filter(o => o.label && o.label.trim().length > 0);
+
+                const chosen = selectedAnswers[q.id] || "";
+                let html = "";
+                opts.forEach(o => {
+                    const isSel = chosen === o.key;
+                    html += `
+                        <div class="option-card ${isSel ? "selected" : ""}" data-opt="${o.key}">
+                            <input type="radio" name="currentOpt" class="form-check-input mt-0" ${isSel ? "checked" : ""} />
+                            <span><strong>${o.key}.</strong> ${$("<div/>").text(o.label).html()}</span>
+                        </div>`;
+                });
+                $("#optionsList").html(html);
+
+                $("#btnPrevQ").prop("disabled", currentIndex === 0);
+                $("#btnNextQ").text(currentIndex === questions.length - 1 ? "Save & Stay" : "Next");
+                renderPalette();
+            }
+
+            function renderPalette() {
+                let html = "";
+                let answeredCount = 0;
+                questions.forEach((q, idx) => {
+                    const hasAns = Boolean(selectedAnswers[q.id]);
+                    if (hasAns) answeredCount++;
+                    const isRev = Boolean(reviewFlags[q.id]);
+                    const isCur = idx === currentIndex;
+                    let cls = "q-num-btn";
+                    if (isRev) cls += " review";
+                    else if (hasAns) cls += " answered";
+                    if (isCur) cls += " current";
+                    html += `<button type="button" class="${cls}" data-idx="${idx}">${idx + 1}</button>`;
+                });
+                $("#questionPalette").html(html);
+                $("#lblAnsweredCount").text(answeredCount);
+            }
+
+            $(document).on("click", ".option-card", function () {
+                const opt = $(this).data("opt");
+                const q = questions[currentIndex];
+                selectedAnswers[q.id] = opt;
+                renderQuestion();
+            });
+
+            $(document).on("click", ".q-num-btn", function () {
+                currentIndex = Number($(this).data("idx"));
+                renderQuestion();
+            });
+
+            $("#btnClearOption").click(function () {
+                const q = questions[currentIndex];
+                delete selectedAnswers[q.id];
+                renderQuestion();
+            });
+
+            $("#btnMarkReview").click(function () {
+                const q = questions[currentIndex];
+                reviewFlags[q.id] = !reviewFlags[q.id];
+                renderPalette();
+            });
+
+            $("#btnPrevQ").click(function () {
+                if (currentIndex > 0) {
+                    currentIndex--;
+                    renderQuestion();
+                }
+            });
+
+            $("#btnNextQ").click(function () {
+                if (currentIndex < questions.length - 1) {
+                    currentIndex++;
+                    renderQuestion();
+                }
+            });
+
+            $("#btnFinishAssessment").click(function () {
+                if (!confirm("Submit your assessment now?")) return;
+                $.post("/Subjects/MarkLessonComplete", {
+                    lessonId: @lesson!.Id,
+                    courseId: @Model.Id,
+                    answers: selectedAnswers
+                }, function (res) {
+                    if (res.success) {
+                        const scoreText = (res.score !== null && res.score !== undefined)
+                            ? `Score: ${res.score} / ${res.maxMarks}`
+                            : "Completed";
+                        alert(`Assessment submitted! ${scoreText}`);
+                        window.location.href = "/Subjects/Details/@Model.Id";
+                    } else {
+                        alert(res.message || "Could not submit assessment.");
+                    }
+                });
+            });
+
+            renderQuestion();
+        })();
+    </script>
+</body>
+</html>

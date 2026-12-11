@@ -1,0 +1,12 @@
+
+.vs/
+bin/
+obj/
+ref/
+refint/
+scopedcss/
+*.dll
+*.pdb
+*.cache
+*.user
+*.suo

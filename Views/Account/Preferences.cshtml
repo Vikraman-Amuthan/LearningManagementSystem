@@ -1,0 +1,37 @@
+﻿@model LearningManagementSystem.Models.ApplicationUser
+@{
+    ViewData["Title"] = "Preferences";
+}
+
+<div class="row justify-content-center mb-5">
+    <div class="col-lg-7">
+        <div class="pleasant-card p-4">
+            <h3 class="fw-bold text-dark mb-1"><i class="bi bi-sliders text-primary me-2"></i>Preferences</h3>
+            <p class="text-muted small mb-4">Manage your KIOT LMS account settings, profile details, and security.</p>
+
+            <div class="list-group list-group-flush">
+                <a asp-action="Profile" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center py-3">
+                    <div>
+                        <div class="fw-bold text-dark">Edit profile</div>
+                        <small class="text-muted">Update your display name (@Model.FullName)</small>
+                    </div>
+                    <i class="bi bi-chevron-right text-muted"></i>
+                </a>
+                <a asp-action="ForgotPassword" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center py-3">
+                    <div>
+                        <div class="fw-bold text-dark">Change password</div>
+                        <small class="text-muted">Update your portal login password</small>
+                    </div>
+                    <i class="bi bi-chevron-right text-muted"></i>
+                </a>
+                <a href="#" data-bs-toggle="modal" data-bs-target="#accessibilityModal" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center py-3">
+                    <div>
+                        <div class="fw-bold text-dark">Accessibility settings</div>
+                        <small class="text-muted">Adjust font size and contrast</small>
+                    </div>
+                    <i class="bi bi-chevron-right text-muted"></i>
+                </a>
+            </div>
+        </div>
+    </div>
+</div>

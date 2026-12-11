@@ -1,0 +1,180 @@
+﻿@model IEnumerable<LearningManagementSystem.Models.Course>
+@{
+    ViewData["Title"] = "Home";
+}
+
+<style>
+    .college-hero-wrapper {
+        background: linear-gradient(135deg, #ffffff 0%, #f0f6ff 100%);
+        border: 1px solid rgba(13, 71, 161, 0.10);
+        border-radius: 24px;
+        overflow: hidden;
+        box-shadow: 0 14px 45px rgba(13, 71, 161, 0.08);
+    }
+
+    .hero-left-panel {
+        padding: 3.25rem 3rem;
+    }
+
+    .badge-accent {
+        background-color: #e3f2fd;
+        color: var(--kiot-blue);
+        font-weight: 700;
+        letter-spacing: 0.6px;
+        border: 1px solid rgba(13, 71, 161, 0.15);
+    }
+
+    .campus-photo-frame {
+        position: relative;
+        height: 100%;
+        min-height: 430px;
+        overflow: hidden;
+    }
+
+    .campus-photo-frame img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        object-position: center;
+        display: block;
+        filter: contrast(1.05) saturate(1.12);
+        transition: transform 0.6s ease;
+    }
+
+    .college-hero-wrapper:hover .campus-photo-frame img {
+        transform: scale(1.03);
+    }
+
+    /* Soft feathered blend only on the left edge where text meets the photo */
+    .campus-edge-blend {
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(90deg, #f4f8ff 0%, rgba(244, 248, 255, 0.25) 14%, rgba(255, 255, 255, 0) 32%);
+        pointer-events: none;
+    }
+
+    .campus-caption-pill {
+        position: absolute;
+        bottom: 18px;
+        right: 18px;
+        background: rgba(255, 255, 255, 0.94);
+        backdrop-filter: blur(6px);
+        color: var(--kiot-blue);
+        padding: 0.55rem 1rem;
+        border-radius: 50px;
+        font-size: 0.82rem;
+        font-weight: 700;
+        box-shadow: 0 6px 20px rgba(0, 0, 0, 0.14);
+        border: 1px solid rgba(13, 71, 161, 0.12);
+    }
+
+    .quick-highlight-bar {
+        background: #ffffff;
+        border-top: 1px solid rgba(13, 71, 161, 0.08);
+        padding: 1rem 2.5rem;
+    }
+
+    .featured-title {
+        color: var(--kiot-blue);
+    }
+
+    .course-thumb {
+        height: 200px;
+        object-fit: cover;
+        border-top-left-radius: 16px;
+        border-top-right-radius: 16px;
+    }
+
+    @@media (max-width: 991.98px) {
+        .hero-left-panel {
+            padding: 2.25rem 1.75rem;
+        }
+        .campus-photo-frame {
+            min-height: 300px;
+        }
+        .campus-edge-blend {
+            background: linear-gradient(180deg, #f4f8ff 0%, rgba(255, 255, 255, 0) 25%);
+        }
+    }
+</style>
+
+<div class="college-hero-wrapper mb-5">
+    <div class="row g-0 align-items-stretch">
+        <!-- Left Side: Crisp Academic Typography & Actions -->
+        <div class="col-lg-6 d-flex align-items-center">
+            <div class="hero-left-panel">
+                <span class="badge badge-accent mb-3 px-3 py-2 text-uppercase">
+                    <i class="bi bi-mortarboard-fill me-1"></i> Knowledge Institute of Technology
+                </span>
+                <h1 class="display-5 fw-bold mb-3" style="color: var(--kiot-blue); line-height: 1.18;">
+                    Digital Learning Management Portal
+                </h1>
+                <p class="lead text-secondary mb-4" style="font-size: 1.08rem;">
+                    Access faculty lectures, stream lab videos, download study notes, complete module assessments, and earn verified KIOT completion certificates.
+                </p>
+                <div class="d-flex flex-wrap gap-2">
+                    <a asp-controller="Subjects" asp-action="Index" class="btn btn-primary btn-lg fw-bold px-4 py-2.5 shadow-sm">
+                        <i class="bi bi-compass me-2"></i>Browse Department Courses
+                    </a>
+                    @if (!User.Identity!.IsAuthenticated)
+                    {
+                        <a asp-controller="Account" asp-action="Register" class="btn btn-outline-primary btn-lg fw-bold px-4 py-2.5">
+                            <i class="bi bi-person-plus-fill me-1"></i>Register Now
+                        </a>
+                    }
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Side: Full-Color, Crystal-Clear Campus View -->
+        <div class="col-lg-6">
+            <div class="campus-photo-frame">
+                <img src="/images/college_bg.png" alt="Knowledge Institute of Technology Campus" />
+                <div class="campus-edge-blend"></div>
+                <div class="campus-caption-pill">
+                    <i class="bi bi-building-check text-warning me-1"></i> KIOT Campus &bull; Autonomous Institution
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bottom Highlight Strip -->
+    <div class="quick-highlight-bar">
+        <div class="row text-center text-md-start g-2 small fw-semibold text-secondary">
+            <div class="col-md-4">
+                <i class="bi bi-camera-video-fill text-primary me-2"></i>HD Video Lectures &amp; PDF Notes
+            </div>
+            <div class="col-md-4">
+                <i class="bi bi-patch-check-fill text-success me-2"></i>Interactive Module Assessments
+            </div>
+            <div class="col-md-4">
+                <i class="bi bi-award-fill text-warning me-2"></i>Verified Digital Completion Certificates
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h3 class="featured-title fw-bold mb-0">Featured Department Courses</h3>
+    <a asp-controller="Subjects" asp-action="Index" class="text-decoration-none fw-semibold">View All Courses <i class="bi bi-arrow-right"></i></a>
+</div>
+
+<div class="row g-4 mb-5">
+    @foreach (var course in Model)
+    {
+        <div class="col-md-4">
+            <div class="card pleasant-card h-100 border-0">
+                <img src="@course.ThumbnailUrl" onerror="this.onerror=null;this.src='/images/college_bg.png';" class="course-thumb" alt="@course.Title" />
+                <div class="card-body d-flex flex-column p-4">
+                    <span class="badge bg-light text-primary align-self-start mb-2 px-2.5 py-1.5 fw-semibold">@course.Category</span>
+                    <h5 class="card-title fw-bold text-dark mb-2">@course.Title</h5>
+                    <p class="card-text text-muted small flex-grow-1" style="line-height: 1.5;">@course.Description</p>
+                    <div class="d-flex justify-content-between align-items-center mt-3 pt-3 border-top border-light">
+                        <small class="text-muted"><i class="bi bi-collection-play me-1"></i>@course.Lessons.Count Modules</small>
+                        <a asp-controller="Subjects" asp-action="Details" asp-route-id="@course.Id" class="btn btn-outline-primary btn-sm px-3 fw-semibold">Open Course</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+</div>

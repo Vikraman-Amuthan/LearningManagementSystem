@@ -1,0 +1,160 @@
+﻿@model LearningManagementSystem.Models.CalendarEvent
+@using LearningManagementSystem.Models
+@{
+    string cleanActivityName = Model.Title
+        .Replace(" opens", "", StringComparison.OrdinalIgnoreCase)
+        .Replace(" closes", "", StringComparison.OrdinalIgnoreCase)
+        .Trim();
+
+    ViewData["Title"] = cleanActivityName;
+
+    DateTime opened = Model.OpenDateTime ?? Model.EventDate;
+    DateTime? closed = Model.CloseDateTime;
+    var now = DateTime.Now;
+
+    bool isCurrentlyOpen = now >= opened && (!closed.HasValue || now <= closed.Value);
+    bool isClosed = closed.HasValue && now > closed.Value;
+    var previousLesson = ViewBag.PreviousLesson as Lesson;
+}
+
+<div class="mb-5">
+    <!-- Top Breadcrumb Bar (Matches Screenshot 3) -->
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+        <div class="d-flex align-items-center gap-3">
+            <div class="rounded-3 d-flex align-items-center justify-content-center"
+                 style="width: 44px; height: 44px; background-color: #fce7f3; color: #db2777;">
+                <i class="bi bi-ui-checks-grid fs-4"></i>
+            </div>
+            <h2 class="fw-bold text-dark mb-0">@cleanActivityName</h2>
+        </div>
+
+        <nav aria-label="breadcrumb" class="small">
+            <ol class="breadcrumb mb-0">
+                <li class="breadcrumb-item">
+                    <a asp-controller="Subjects" asp-action="Index" class="text-decoration-none">Courses</a>
+                </li>
+                @if (Model.Course != null)
+                {
+                    <li class="breadcrumb-item">
+                        <a asp-controller="Subjects" asp-action="Details" asp-route-id="@Model.Course.Id" class="text-decoration-none">
+                            @Model.Course.Category
+                        </a>
+                    </li>
+                    <li class="breadcrumb-item">
+                        <a asp-controller="Subjects" asp-action="Details" asp-route-id="@Model.Course.Id" class="text-decoration-none">
+                            @Model.Course.Title
+                        </a>
+                    </li>
+                }
+                <li class="breadcrumb-item active text-dark fw-semibold" aria-current="page">@cleanActivityName</li>
+            </ol>
+        </nav>
+    </div>
+
+    <!-- Main Moodle Quiz Overview Card -->
+    <div class="pleasant-card p-4 mb-4">
+        <!-- Opened & Closed Grey Banner -->
+        <div class="p-3 rounded-3 mb-4" style="background-color: #f1f5f9; border: 1px solid #e2e8f0; font-size: 0.94rem;">
+            <div class="mb-1">
+                <strong>Opened:</strong> @opened.ToString("dddd, d MMMM yyyy, h:mm tt")
+            </div>
+            @if (closed.HasValue)
+            {
+                <div>
+                    <strong>Closed:</strong> @closed.Value.ToString("dddd, d MMMM yyyy, h:mm tt")
+                </div>
+            }
+        </div>
+
+        <!-- Quiz Rules & Grading Details -->
+        <div class="text-dark mb-4" style="font-size: 0.95rem; line-height: 2;">
+            <div>Time limit: @Model.TimeLimitMinutes mins</div>
+            <div>Grading method: Highest grade</div>
+            <div>Grade to pass: @Model.PassPercentage.ToString("F2") out of 100.00</div>
+            @if (!string.IsNullOrWhiteSpace(Model.Description))
+            {
+                <div class="mt-2 text-muted">Instructions: @Model.Description</div>
+            }
+        </div>
+
+        <!-- Action Buttons: Attempt Quiz (if open) + Back to the course -->
+        <div class="text-center py-3">
+            @if (isCurrentlyOpen && Model.CourseId.HasValue)
+            {
+                if (Model.LessonId.HasValue)
+                {
+                    <a asp-controller="Subjects" asp-action="Learn" asp-route-id="@Model.CourseId.Value" asp-route-lessonId="@Model.LessonId.Value"
+                       class="btn btn-primary fw-semibold px-4 py-2 me-2">
+                        Attempt quiz now
+                    </a>
+                }
+                else
+                {
+                    <a asp-controller="Subjects" asp-action="Details" asp-route-id="@Model.CourseId.Value"
+                       class="btn btn-primary fw-semibold px-4 py-2 me-2">
+                        Attempt quiz now
+                    </a>
+                }
+            }
+            else if (isClosed)
+            {
+                <div class="text-muted small mb-3">This quiz closed on @closed!.Value.ToString("dddd, d MMMM yyyy, h:mm tt").</div>
+            }
+
+            @if (Model.CourseId.HasValue)
+            {
+                <a asp-controller="Subjects" asp-action="Details" asp-route-id="@Model.CourseId.Value"
+                   class="btn btn-secondary fw-semibold px-4 py-2" style="background-color: #cbd5e1; border: none; color: #1e293b;">
+                    Back to the course
+                </a>
+            }
+            else
+            {
+                <a asp-action="Calendar" class="btn btn-secondary fw-semibold px-4 py-2" style="background-color: #cbd5e1; border: none; color: #1e293b;">
+                    Back to calendar
+                </a>
+            }
+        </div>
+    </div>
+
+    <!-- Bottom Activity Navigation Bar (Matches Screenshot 3) -->
+    <div class="pleasant-card p-3 d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+            @if (previousLesson != null && Model.CourseId.HasValue)
+            {
+                <a asp-controller="Subjects" asp-action="Learn" asp-route-id="@Model.CourseId.Value" asp-route-lessonId="@previousLesson.Id"
+                   class="text-decoration-none d-flex align-items-center gap-2">
+                    <i class="bi bi-chevron-left text-muted"></i>
+                    <div>
+                        <div class="small text-muted">Previous activity</div>
+                        <div class="fw-semibold text-primary">@previousLesson.Title</div>
+                    </div>
+                </a>
+            }
+            else
+            {
+                <a asp-action="Calendar" class="text-decoration-none d-flex align-items-center gap-2">
+                    <i class="bi bi-chevron-left text-muted"></i>
+                    <div>
+                        <div class="small text-muted">Previous activity</div>
+                        <div class="fw-semibold text-primary">Academic Calendar</div>
+                    </div>
+                </a>
+            }
+        </div>
+
+        <div style="min-width: 240px;">
+            <select class="form-select form-select-sm" onchange="if(this.value) window.location.href=this.value;">
+                <option value="">Jump to...</option>
+                @if (Model.Course != null)
+                {
+                    foreach (var l in Model.Course.Lessons)
+                    {
+                        <option value="/Subjects/Learn/@Model.Course.Id?lessonId=@l.Id">@l.Title</option>
+                    }
+                }
+                <option value="/Account/Calendar">Calendar</option>
+            </select>
+        </div>
+    </div>
+</div>

@@ -1,0 +1,67 @@
+﻿@model List<LearningManagementSystem.Models.Enrollment>
+@{
+    ViewData["Title"] = "Grades";
+    var progresses = ViewBag.Progresses as List<LearningManagementSystem.Models.LessonProgress> ?? new List<LearningManagementSystem.Models.LessonProgress>();
+}
+
+<div class="pleasant-card p-4 mb-5">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h3 class="fw-bold text-dark mb-1"><i class="bi bi-bar-chart-line-fill text-primary me-2"></i>Grades</h3>
+            <p class="text-muted small mb-0">Assessment scores and completion status across your enrolled courses.</p>
+        </div>
+        <a asp-controller="Subjects" asp-action="Index" class="btn btn-outline-primary btn-sm fw-bold">My Courses</a>
+    </div>
+
+    @if (!Model.Any())
+    {
+        <div class="text-center py-5">
+            <p class="text-muted mb-3">No enrolled courses found.</p>
+            <a asp-controller="Subjects" asp-action="Index" class="btn btn-primary fw-bold">Browse Courses</a>
+        </div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-hover align-middle">
+                <thead class="table-light">
+                    <tr>
+                        <th>Course</th>
+                        <th>Completed Units</th>
+                        <th>Assessment Marks</th>
+                        <th>Percentage</th>
+                        <th>Certificate</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in Model)
+                    {
+                        if (item.Course == null) continue;
+                        var lessonIds = item.Course.Lessons.Select(l => l.Id).ToList();
+                        var courseProgs = progresses.Where(p => lessonIds.Contains(p.LessonId)).ToList();
+                        int earned = courseProgs.Where(p => p.AssessmentScore.HasValue).Sum(p => p.AssessmentScore!.Value);
+                        int max = item.Course.Lessons.Where(l => l.HasAssessment).Sum(l => l.MaxMarks);
+                        int scorePct = max > 0 ? (int)((double)earned / max * 100) : 100;
+
+                        <tr>
+                            <td class="fw-bold text-primary">@item.Course.Title</td>
+                            <td>@courseProgs.Count / @lessonIds.Count</td>
+                            <td class="fw-semibold">@(max > 0 ? $"{earned} / {max}" : "N/A")</td>
+                            <td>@scorePct%</td>
+                            <td>
+                                @if (item.IsCompleted)
+                                {
+                                    <a asp-controller="Subjects" asp-action="Certificate" asp-route-courseId="@item.CourseId" class="badge bg-success text-decoration-none px-3 py-2">View Certificate</a>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-warning-subtle text-warning px-3 py-2">In Progress</span>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
